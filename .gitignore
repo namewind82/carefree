@@ -1,5 +1,18 @@
-﻿.DS_Store
+# OS
+.DS_Store
 Thumbs.db
+desktop.ini
+
+# editors
+.vscode/
+.idea/
+*.sublime-*
+
+# temp / backups
+*.bak
+*.tmp
 *.zip
-*.log
-__MACOSX/
+node_modules/
+
+# local overrides
+config.local.php
