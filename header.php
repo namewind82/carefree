@@ -12,7 +12,7 @@ $sleekHeaderStyle = trim((string) sleek_option('headerStyle', 'classic'));
 if (!in_array($sleekHeaderStyle, array('classic', 'wechat'), true)) {
     $sleekHeaderStyle = 'classic';
 }
-$sleekNavCurrentLabel = _t('导航');
+$sleekNavCurrentLabel = _t('瀵艰埅');
 foreach ($sleekNav as $sleekNavItem) {
     if (!empty($sleekNavItem['active'])) {
         $sleekNavCurrentLabel = $sleekNavItem['label'];
@@ -27,11 +27,11 @@ foreach ($sleekNav as $sleekNavItem) {
     <meta name="theme-color" content="<?php echo htmlspecialchars($sleekPalette['bg'], ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="renderer" content="webkit">
     <title><?php $this->archiveTitle(array(
-            'category' => _t('分类 %s 下的文章'),
-            'search' => _t('包含关键字 %s 的文章'),
-            'tag' => _t('标签 %s 下的文章'),
-            'author' => _t('%s 发布的文章'),
-        ), '', ' · '); ?><?php $this->options->title(); ?></title>
+            'category' => _t('鍒嗙被 %s 涓嬬殑鏂囩珷'),
+            'search' => _t('鍖呭惈鍏抽敭瀛?%s 鐨勬枃绔?),
+            'tag' => _t('鏍囩 %s 涓嬬殑鏂囩珷'),
+            'author' => _t('%s 鍙戝竷鐨勬枃绔?),
+        ), '', ' 路 '); ?><?php $this->options->title(); ?></title>
     <script>
         (function () {
             var mode;
@@ -57,7 +57,7 @@ foreach ($sleekNav as $sleekNavItem) {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="shortcut icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/favicon-180.png">
-    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/style.css'); ?>?v=3.6.02">
+    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/style.css'); ?>?v=3.4.93">
 <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/spider-music.css'); ?>?v=3.3.91">
     <style>
         :root {
@@ -91,10 +91,10 @@ foreach ($sleekNav as $sleekNavItem) {
 <div class="particles-layer" data-particles aria-hidden="true"></div>
 <?php endif; ?>
 
-<nav class="top-nav" id="top-nav" aria-label="<?php _e('主导航'); ?>" data-compact="0">
+<nav class="top-nav" id="top-nav" aria-label="<?php _e('涓诲鑸?); ?>" data-compact="0">
     <div class="top-nav-inner">
         <a class="top-nav-logo<?php if ($this->is('index')): ?> is-current<?php endif; ?>"
-           href="<?php $this->options->siteUrl(); ?>" aria-label="<?php _e('返回首页'); ?>">
+           href="<?php $this->options->siteUrl(); ?>" aria-label="<?php _e('杩斿洖棣栭〉'); ?>">
             <img src="<?php echo sleek_theme_url('assets/img/logo.svg?v=4'); ?>" alt="" width="32" height="32">
         </a>
         <div class="top-nav-links">
@@ -116,11 +116,11 @@ foreach ($sleekNav as $sleekNavItem) {
             </svg>
             <span class="tl-text" id="top-nav-lyric-text"></span>
         </span>
-        <button type="button" class="top-nav-search" id="top-nav-search" aria-label="<?php _e('搜索'); ?>" title="<?php _e('搜索'); ?>">
+        <button type="button" class="top-nav-search" id="top-nav-search" aria-label="<?php _e('鎼滅储'); ?>" title="<?php _e('鎼滅储'); ?>">
             <?php sleek_icon('search'); ?>
         </button>
         <?php if ($this->user->hasLogin()): ?>
-            <a class="top-nav-account" href="<?php $this->options->adminUrl(); ?>" aria-label="<?php _e('进入后台'); ?>" title="<?php _e('进入后台'); ?>">
+            <a class="top-nav-account" href="<?php $this->options->adminUrl(); ?>" aria-label="<?php _e('杩涘叆鍚庡彴'); ?>" title="<?php _e('杩涘叆鍚庡彴'); ?>">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
                     <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
@@ -129,7 +129,7 @@ foreach ($sleekNav as $sleekNavItem) {
                 </svg>
             </a>
         <?php else: ?>
-            <a class="top-nav-account" href="<?php $this->options->loginUrl(); ?>" aria-label="<?php _e('登录'); ?>" title="<?php _e('登录'); ?>">
+            <a class="top-nav-account" href="<?php $this->options->loginUrl(); ?>" aria-label="<?php _e('鐧诲綍'); ?>" title="<?php _e('鐧诲綍'); ?>">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <path d="M14.5 3.6h3.4A2 2 0 0 1 20 5.6v12.8a2 2 0 0 1-2 2h-3.4" />
                     <path d="m9.3 8.3 3.7 3.7-3.7 3.7" />
@@ -184,7 +184,7 @@ foreach ($sleekNav as $sleekNavItem) {
     <span class="blob blob-b"></span>
 </div>
 
-<aside class="nav-drawer" id="nav-drawer" aria-label="<?php _e('移动端导航'); ?>" aria-hidden="true">
+<aside class="nav-drawer" id="nav-drawer" aria-label="<?php _e('绉诲姩绔鑸?); ?>" aria-hidden="true">
     <a class="drawer-brand" href="<?php $this->options->siteUrl(); ?>" title="<?php $this->options->title(); ?>">
         <img src="<?php echo htmlspecialchars(sleek_avatar_url(), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php $this->options->title(); ?>" onerror="this.remove()">
     </a>
@@ -199,25 +199,25 @@ foreach ($sleekNav as $sleekNavItem) {
         <?php endforeach; ?>
     </nav>
     <div class="drawer-foot">
-        <button type="button" class="drawer-btn" id="drawer-theme" aria-label="<?php _e('切换配色'); ?>">
+        <button type="button" class="drawer-btn" id="drawer-theme" aria-label="<?php _e('鍒囨崲閰嶈壊'); ?>">
             <?php sleek_icon('moon', 'icon icon-moon'); ?>
             <?php sleek_icon('sun', 'icon icon-sun'); ?>
         </button>
-        <button type="button" class="drawer-btn" id="drawer-search" aria-label="<?php _e('搜索'); ?>">
+        <button type="button" class="drawer-btn" id="drawer-search" aria-label="<?php _e('鎼滅储'); ?>">
             <?php sleek_icon('search'); ?>
         </button>
         <?php if ($this->user->hasLogin()): ?>
-            <a class="drawer-btn" href="<?php $this->options->adminUrl(); ?>" aria-label="<?php _e('进入后台'); ?>" title="<?php _e('进入后台'); ?>">
+            <a class="drawer-btn" href="<?php $this->options->adminUrl(); ?>" aria-label="<?php _e('杩涘叆鍚庡彴'); ?>" title="<?php _e('杩涘叆鍚庡彴'); ?>">
                 <?php sleek_icon('user'); ?>
             </a>
         <?php else: ?>
-            <a class="drawer-btn" href="<?php $this->options->loginUrl(); ?>" aria-label="<?php _e('登录'); ?>" title="<?php _e('登录'); ?>">
+            <a class="drawer-btn" href="<?php $this->options->loginUrl(); ?>" aria-label="<?php _e('鐧诲綍'); ?>" title="<?php _e('鐧诲綍'); ?>">
                 <?php sleek_icon('user'); ?>
             </a>
         <?php endif; ?>
     </div>
 </aside>
-<button type="button" class="drawer-mask" id="drawer-mask" tabindex="-1" aria-label="<?php _e('关闭菜单'); ?>"></button>
+<button type="button" class="drawer-mask" id="drawer-mask" tabindex="-1" aria-label="<?php _e('鍏抽棴鑿滃崟'); ?>"></button>
 
 <?php
 $heroImage = trim((string) sleek_option('headerImage', sleek_theme_url('assets/img/header-default.jpg')));
@@ -230,6 +230,7 @@ if ($heroBio === '') {
 
 if ($heroImage !== '') {
     $heroImage = sleek_abs_url($heroImage);
+    $heroIsVideo = (bool) preg_match('/\.(mp4|webm|ogv|m4v|mov)(\?|#|$)/i', $heroImage);
 }
 
 $sleekStatus = sleek_status();
@@ -244,39 +245,39 @@ try {
 $sleekStatusToken = $sleekCanEditStatus ? sleek_status_token() : '';
 
 $sleekStatusPresets = array(
-    array('leaf', '自在'),
-    array('smile', '美滋滋'),
-    array('bomb', '裂开'),
-    array('fish', '求锦鲤'),
-    array('sun', '等天晴'),
-    array('battery-low', '疲惫'),
-    array('hourglass', '发呆'),
-    array('zap', '冲'),
+    array('leaf', '鑷湪'),
+    array('smile', '缇庢粙婊?),
+    array('bomb', '瑁傚紑'),
+    array('fish', '姹傞敠椴?),
+    array('sun', '绛夊ぉ鏅?),
+    array('battery-low', '鐤叉儷'),
+    array('hourglass', '鍙戝憜'),
+    array('zap', '鍐?),
     array('cloud-rain', 'emo'),
-    array('brain', '胡思乱想'),
-    array('sparkles', '元气满满'),
+    array('brain', '鑳℃€濅贡鎯?),
+    array('sparkles', '鍏冩皵婊℃弧'),
     array('bot', 'bot'),
-    array('brick-wall', '搬砖'),
-    array('book-open', '沉迷学习'),
-    array('briefcase-business', '忙'),
-    array('fish', '摸鱼'),
-    array('plane', '出差'),
-    array('house', '飞奔回家'),
-    array('moon', '勿扰模式'),
-    array('party-popper', '活动'),
-    array('pencil', '自定义')
+    array('brick-wall', '鎼爾'),
+    array('book-open', '娌夎糠瀛︿範'),
+    array('briefcase-business', '蹇?),
+    array('fish', '鎽搁奔'),
+    array('plane', '鍑哄樊'),
+    array('house', '椋炲鍥炲'),
+    array('moon', '鍕挎壈妯″紡'),
+    array('party-popper', '娲诲姩'),
+    array('pencil', '鑷畾涔?)
 );
 
 $sleekStatusMoods = array(
-    array('calm', '平静'),
-    array('happy', '开心'),
-    array('curious', '好奇'),
-    array('sleepy', '困倦'),
-    array('focused', '专注'),
-    array('surprised', '惊讶'),
-    array('sad', '难过'),
-    array('angry', '生气'),
-    array('thinking', '思考')
+    array('calm', '骞抽潤'),
+    array('happy', '寮€蹇?),
+    array('curious', '濂藉'),
+    array('sleepy', '鍥板€?),
+    array('focused', '涓撴敞'),
+    array('surprised', '鎯婅'),
+    array('sad', '闅捐繃'),
+    array('angry', '鐢熸皵'),
+    array('thinking', '鎬濊€?)
 );
 $sleekStatusMoodKey = '';
 
@@ -293,13 +294,17 @@ if (strpos($sleekStatus['icon'], 'mood-') === 0) {
 
 $sleekStatusIsMood = strpos($sleekStatus['icon'], 'mood-') === 0;
 $sleekStatusIconFallback = $sleekStatusIsMood ? 'smile' : ($sleekStatus['icon'] !== '' ? $sleekStatus['icon'] : 'leaf');
-$sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== '' ? $sleekStatus['text'] : '平静';
+$sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== '' ? $sleekStatus['text'] : '骞抽潤';
 ?>
 <header class="site-hero" id="site-header" data-scrolled="0" data-header-style="<?php echo htmlspecialchars($sleekHeaderStyle, ENT_QUOTES, 'UTF-8'); ?>">
     <div class="hero-head">
     <div class="hero-cover">
         <?php if ($heroImage !== ''): ?>
+            <?php if ($heroIsVideo): ?>
+            <video class="hero-image" src="<?php echo htmlspecialchars($heroImage, ENT_QUOTES, 'UTF-8'); ?>" autoplay muted loop playsinline preload="metadata"></video>
+            <?php else: ?>
             <img class="hero-image" src="<?php echo htmlspecialchars($heroImage, ENT_QUOTES, 'UTF-8'); ?>" alt="" loading="eager" fetchpriority="high" onerror="this.onerror=null;this.style.opacity='0'">
+            <?php endif; ?>
         <?php endif; ?>
         <span class="hero-shade" aria-hidden="true"></span>
 
@@ -314,10 +319,10 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
                     <a class="hero-name" href="<?php $this->options->siteUrl(); ?>"><?php echo htmlspecialchars($heroName, ENT_QUOTES, 'UTF-8'); ?></a>
                     <?php if ($sleekStatus['text'] !== ''): ?>
                         <?php if ($sleekCanEditStatus): ?>
-                            <button type="button" class="hero-status is-editable" data-status-open aria-haspopup="dialog" title="<?php _e('设置状态'); ?>">
+                            <button type="button" class="hero-status is-editable" data-status-open aria-haspopup="dialog" title="<?php _e('璁剧疆鐘舵€?); ?>">
                                 <span class="hero-status-icon" data-status-avatar data-status-icon="<?php echo htmlspecialchars($sleekStatus['icon'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo sleek_status_icon($sleekStatusIconFallback); ?></span>
                                 <span class="hero-status-text"><?php echo htmlspecialchars($sleekStatus['text'], ENT_QUOTES, 'UTF-8'); ?></span>
-                                <span class="hero-status-caret" aria-hidden="true">⌄</span>
+                                <span class="hero-status-caret" aria-hidden="true">鈱?/span>
                             </button>
                         <?php else: ?>
                             <span class="hero-status">
@@ -326,9 +331,9 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
                             </span>
                         <?php endif; ?>
                     <?php elseif ($sleekCanEditStatus): ?>
-                        <button type="button" class="hero-status is-empty is-editable" data-status-open aria-haspopup="dialog" title="<?php _e('设置状态'); ?>">
+                        <button type="button" class="hero-status is-empty is-editable" data-status-open aria-haspopup="dialog" title="<?php _e('璁剧疆鐘舵€?); ?>">
                             <span class="hero-status-plus">+</span>
-                            <span>状态</span>
+                            <span>鐘舵€?/span>
                         </button>
                     <?php endif; ?>
                 </div>
@@ -360,7 +365,7 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
                     <?php endforeach; ?>
                 </div>
             </div>
-            <nav class="header-nav" aria-label="<?php _e('主导航'); ?>">
+            <nav class="header-nav" aria-label="<?php _e('涓诲鑸?); ?>">
                 <?php foreach ($sleekNav as $item): ?>
                     <a class="nav-link<?php echo $item['active'] ? ' current' : ''; ?>"
                        href="<?php echo htmlspecialchars($item['url'], ENT_QUOTES, 'UTF-8'); ?>"
@@ -374,10 +379,10 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
             </nav>
 
             <div class="hero-actions">
-                <button type="button" class="icon-btn" id="search-toggle" aria-label="<?php _e('搜索'); ?>" title="<?php _e('搜索'); ?>">
+                <button type="button" class="icon-btn" id="search-toggle" aria-label="<?php _e('鎼滅储'); ?>" title="<?php _e('鎼滅储'); ?>">
                     <?php sleek_icon('search'); ?>
                 </button>
-                <button type="button" class="menu-toggle" id="menu-toggle" aria-label="<?php _e('打开菜单'); ?>" aria-expanded="false">
+                <button type="button" class="menu-toggle" id="menu-toggle" aria-label="<?php _e('鎵撳紑鑿滃崟'); ?>" aria-expanded="false">
                     <?php sleek_icon('menu'); ?>
                 </button>
             </div>
@@ -392,10 +397,10 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
         <header class="status-dialog-head">
             <span class="status-dialog-icon" aria-hidden="true"><?php echo sleek_status_icon('sparkles'); ?></span>
             <div class="status-dialog-copy">
-                <h2 class="status-dialog-title" id="status-dialog-title"><?php _e('设个状态'); ?></h2>
-                <p class="status-dialog-sub"><?php _e('展示在站点名称旁，访客可见'); ?></p>
+                <h2 class="status-dialog-title" id="status-dialog-title"><?php _e('璁句釜鐘舵€?); ?></h2>
+                <p class="status-dialog-sub"><?php _e('灞曠ず鍦ㄧ珯鐐瑰悕绉版梺锛岃瀹㈠彲瑙?); ?></p>
             </div>
-            <button type="button" class="status-dialog-close" data-status-close aria-label="<?php _e('关闭'); ?>">×</button>
+            <button type="button" class="status-dialog-close" data-status-close aria-label="<?php _e('鍏抽棴'); ?>">脳</button>
         </header>
 
         <div class="status-mood" data-status-mood
@@ -407,9 +412,9 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
                     <canvas class="status-mood-canvas" data-status-mood-canvas width="264" height="264" aria-hidden="true"></canvas>
                 </div>
                 <p class="status-mood-name" data-status-mood-name aria-live="polite"><?php echo htmlspecialchars($sleekStatusMoodName, ENT_QUOTES, 'UTF-8'); ?></p>
-                <p class="status-mood-hint"><?php _e('滚动预览 · 点击选择 · ← → 切换'); ?></p>
+                <p class="status-mood-hint"><?php _e('婊氬姩棰勮 路 鐐瑰嚮閫夋嫨 路 鈫?鈫?鍒囨崲'); ?></p>
             </div>
-            <div class="status-mood-rail" data-status-mood-rail role="listbox" aria-label="<?php _e('选择表情'); ?>" tabindex="0"<?php if ($sleekStatusMoodKey !== ''): ?> aria-activedescendant="status-mood-<?php echo htmlspecialchars($sleekStatusMoodKey, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>>
+            <div class="status-mood-rail" data-status-mood-rail role="listbox" aria-label="<?php _e('閫夋嫨琛ㄦ儏'); ?>" tabindex="0"<?php if ($sleekStatusMoodKey !== ''): ?> aria-activedescendant="status-mood-<?php echo htmlspecialchars($sleekStatusMoodKey, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>>
                 <?php foreach ($sleekStatusMoods as $moodOption): ?>
                     <?php $moodActive = $sleekStatusMoodKey === $moodOption[0]; ?>
                     <button type="button" class="status-mood-option<?php echo $moodActive ? ' is-active' : ''; ?>"
@@ -427,7 +432,7 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
             </div>
         </div>
 
-        <p class="status-section-label"><?php _e('快捷状态'); ?></p>
+        <p class="status-section-label"><?php _e('蹇嵎鐘舵€?); ?></p>
         <div class="status-grid">
             <?php foreach ($sleekStatusPresets as $preset): ?>
                 <?php $selected = $sleekStatus['icon'] === $preset[0] && $sleekStatus['text'] === $preset[1]; ?>
@@ -438,14 +443,14 @@ $sleekStatusMoodName = $sleekStatusMoodKey !== '' && $sleekStatus['text'] !== ''
             <?php endforeach; ?>
         </div>
 
-        <p class="status-section-label"><?php _e('自定义'); ?></p>
+        <p class="status-section-label"><?php _e('鑷畾涔?); ?></p>
         <form class="status-custom" data-status-form>
-            <input type="text" name="statusText" maxlength="16" value="<?php echo htmlspecialchars($sleekStatus['text'], ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?php _e('自定义状态'); ?>" autocomplete="off">
-            <button type="submit"><?php _e('保存'); ?></button>
+            <input type="text" name="statusText" maxlength="16" value="<?php echo htmlspecialchars($sleekStatus['text'], ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?php _e('鑷畾涔夌姸鎬?); ?>" autocomplete="off">
+            <button type="submit"><?php _e('淇濆瓨'); ?></button>
         </form>
 
         <div class="status-dialog-foot">
-            <button type="button" class="status-clear" data-status-clear><?php _e('清除状态'); ?></button>
+            <button type="button" class="status-clear" data-status-clear><?php _e('娓呴櫎鐘舵€?); ?></button>
             <span class="status-error" data-status-error></span>
         </div>
     </section>
