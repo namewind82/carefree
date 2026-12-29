@@ -80,8 +80,7 @@ $sleekArchiveTotal = method_exists($this, 'getTotal') ? (int) $this->getTotal() 
         <a class="btn" href="<?php $this->options->siteUrl(); ?>"><?php _e('回到首页'); ?></a>
     </div>
 <?php else: ?>
-    <div class="pager-wrap">
-        <div class="pager" id="pager"><?php $this->pageNav('上一页', '下一页'); ?></div>
+    <div class="pager-wrap" data-next-url="<?php echo htmlspecialchars(sleek_feed_next_url($this), ENT_QUOTES, 'UTF-8'); ?>">
         <div class="load-status" id="load-status" role="status" aria-live="polite" hidden>
             <span class="spinner"></span><?php _e('正在加载…'); ?>
         </div>

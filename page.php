@@ -2,7 +2,7 @@
 <?php $this->need('header.php'); ?>
 
 <article class="card page-card">
-    <header class="post-head"><meta charset="utf-8">
+    <header class="post-head">
         <div class="post-tags-top"><span class="eyebrow"><?php _e('独立页面'); ?></span></div>
         <h1 class="post-title"><?php $this->title(); ?></h1>
         <div class="post-meta">

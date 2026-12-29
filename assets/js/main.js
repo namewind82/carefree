@@ -373,48 +373,6 @@
         updateCompactNav();
     }
 
-    /* ------------------------------------------------------------ top nav shrink */
-    var topNav = doc.getElementById('top-nav');
-
-    if (topNav) {
-        var topNavTick = false;
-
-        var topNavLastY = window.pageYOffset || 0;
-
-        function updateTopNav() {
-            var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-            /* Hysteresis: collapse past 64px, expand again only below 36px. */
-            var compact = topNav.classList.contains('is-compact') ? y > 36 : y > 64;
-
-            if (topNav.classList.contains('is-compact') !== compact) {
-                topNav.classList.toggle('is-compact', compact);
-                topNav.setAttribute('data-compact', compact ? '1' : '0');
-            }
-
-
-            topNavLastY = y;
-        }
-
-
-        function queueTopNav() {
-            if (topNavTick) {
-                return;
-            }
-
-            topNavTick = true;
-            window.requestAnimationFrame(function () {
-                topNavTick = false;
-                updateTopNav();
-            });
-        }
-
-        window.addEventListener('scroll', queueTopNav, { passive: true });
-        window.addEventListener('resize', queueTopNav);
-        window.addEventListener('load', updateTopNav);
-        doc.addEventListener('sleek:pjax', updateTopNav);
-        updateTopNav();
-    }
-
     /* ------------------------------------------------------------ infinite scroll */
     var feedList = null;
     var pager = null;
@@ -429,10 +387,20 @@
     var feedScrollBound = false;
 
     function nextPageLink() {
-        if (!pager) {
+        var link = pager ? ($('li.next > a', pager) || $('a.next', pager)) : null;
+        if (link) {
+            return link;
+        }
+        var wrap = doc.querySelector('.pager-wrap[data-next-url]');
+        var raw = wrap ? (wrap.getAttribute('data-next-url') || '') : '';
+        if (!raw) {
             return null;
         }
-        return $('li.next > a', pager) || $('a.next', pager);
+        var href = raw;
+        try {
+            href = new URL(raw, window.location.href).href;
+        } catch (e) {}
+        return { href: href };
     }
 
     function setFeedLoading(on) {
@@ -520,17 +488,39 @@
             }
 
             var fragment = doc.createDocumentFragment();
+            var clones = [];
             items.forEach(function (item) {
                 var clone = doc.importNode(item, true);
                 clone.style.animationDelay = '0ms';
                 fragment.appendChild(clone);
+                clones.push(clone);
             });
             feedList.appendChild(fragment);
+            /* 追加进来的内容里的脚本不会自动执行（如 B 站播放器），重新挂一遍 */
+            Array.prototype.forEach.call(clones, function (root) {
+            Array.prototype.forEach.call(root.querySelectorAll('script'), function (old) {
+                var fresh = doc.createElement('script');
+                if (old.src) { fresh.src = old.src; fresh.async = false; }
+                else { fresh.textContent = old.textContent; }
+                old.parentNode.appendChild(fresh);
+            });
+            });
             lastLoadedHref = requestHref;
 
-            var newPager = parsed.getElementById('pager');
-            if (newPager && pager) {
-                pager.innerHTML = newPager.innerHTML;
+            var newWrap = parsed.querySelector('.pager-wrap[data-next-url]');
+            if (newWrap) {
+                var currentWrap = doc.querySelector('.pager-wrap[data-next-url]');
+                if (currentWrap) {
+                    currentWrap.setAttribute('data-next-url', newWrap.getAttribute('data-next-url') || '');
+                }
+                if (pager) {
+                    pager.innerHTML = '';
+                }
+            } else {
+                var newPager = parsed.getElementById('pager');
+                if (newPager && pager) {
+                    pager.innerHTML = newPager.innerHTML;
+                }
             }
 
             feedBusy = false;
@@ -803,6 +793,8 @@
 
     doc.addEventListener('click', function (event) {
         var target = event.target;
+
+        if (target.closest('.wx-live-card')) return;
 
         if (target.closest('.gallery-item, .photo-item')) {
             event.preventDefault();
@@ -1245,6 +1237,118 @@ doc.addEventListener('click', function (event) {
         }
     }
 
+    function isTouchLayout() {
+        try {
+            if (window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches) {
+                return true;
+            }
+        } catch (e) {
+            /* ignore */
+        }
+        return ('ontouchstart' in window) && window.innerWidth <= 900;
+    }
+
+    function revealHomeCompose(form) {
+        if (!form || !isTouchLayout()) {
+            return;
+        }
+
+        var oldTimers = form.__sleekRevealTimers || [];
+        oldTimers.forEach(function (id) {
+            window.clearTimeout(id);
+        });
+
+        function run() {
+            if (!form.classList.contains('is-visible') && !form.classList.contains('is-active')) {
+                return;
+            }
+
+            var compose = form.querySelector('.qzone-compose') || form;
+            var rect = compose.getBoundingClientRect();
+            var top = rect.top;
+            var bottom = rect.bottom;
+            var hint = form.querySelector('.reply-hint');
+
+            if (hint && !hint.hidden) {
+                var hintRect = hint.getBoundingClientRect();
+                if (hintRect.height > 0 && hintRect.top < top) {
+                    top = hintRect.top;
+                }
+            }
+
+            var vv = window.visualViewport;
+            var viewHeight = vv ? vv.height : window.innerHeight;
+            var viewTop = vv ? (vv.offsetTop || 0) : 0;
+            var margin = 12;
+            var topOffset = top - viewTop;
+            var bottomOffset = bottom - viewTop;
+            var delta = 0;
+
+            if (bottomOffset > viewHeight - margin) {
+                delta = bottomOffset - (viewHeight - margin);
+            } else if (topOffset < margin) {
+                delta = topOffset - margin;
+            }
+
+            if (delta) {
+                window.scrollBy(0, Math.round(delta));
+            }
+        }
+
+        form.__sleekRevealTimers = [50, 220, 480, 760].map(function (delay) {
+            return window.setTimeout(run, delay);
+        });
+    }
+
+    function focusHomeField(field, form) {
+        if (!field) {
+            return;
+        }
+
+        if (isTouchLayout()) {
+            try {
+                field.focus();
+            } catch (e) {
+                /* ignore */
+            }
+            revealHomeCompose(form);
+            return;
+        }
+
+        try {
+            field.focus({ preventScroll: true });
+        } catch (e) {
+            field.focus();
+        }
+    }
+
+    window.sleekFocusHomeField = focusHomeField;
+
+    function revealHomeNotice(panel) {
+        if (!panel || !isTouchLayout()) {
+            return;
+        }
+
+        window.setTimeout(function () {
+            var notice = panel.querySelector('.comment-notice');
+            if (!notice || notice.hidden) {
+                return;
+            }
+
+            var vv = window.visualViewport;
+            var viewHeight = vv ? vv.height : window.innerHeight;
+            var viewTop = vv ? (vv.offsetTop || 0) : 0;
+            var rect = notice.getBoundingClientRect();
+            var margin = 12;
+
+            if (rect.bottom - viewTop > viewHeight - margin) {
+                window.scrollBy(0, Math.round(rect.bottom - viewTop - (viewHeight - margin)));
+            } else if (rect.top - viewTop < margin) {
+                window.scrollBy(0, Math.round(rect.top - viewTop - margin));
+            }
+        }, 80);
+    }
+
     function commentCountOf(root) {
         if (!root) {
             return 0;
@@ -1282,14 +1386,63 @@ doc.addEventListener('click', function (event) {
         return clone.outerHTML;
     }
 
-    var homeEmojiString = '😀😄😁😆😅😂🤣😊😇🙂🙃😉😌😍🥰😘😋😛😝😜🤪🤨🧐🤓😎🥳😏😒😞😔😟😕🙁☹️😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🤗🤔🤭🤫🤥😶😐😑😬🙄😯😦😧😮😲🥱😴🤤😪😵🤐🥴🤢🤮🤧😷🤒🤕🤑🤠😈👿👹👺🤡💩👻💀👽🤖😺😸😹😻😼😽🙀😿😾';
+    var COMMENT_EMOJI_COUNT = 45;
+
+    function commentEmojiToken(index) {
+        return ':e' + (index < 10 ? '0' + index : String(index)) + ':';
+    }
+
+    function commentEmojiSrc(index) {
+        return '/usr/themes/carefree/assets/img/comment-emojis/e'
+            + (index < 10 ? '0' + index : String(index)) + '.png?v=2';
+    }
 
 function homeEmojiPanelHTML() {
-    var buttons = Array.from(homeEmojiString).map(function (emoji) {
-        return '<button type="button" class="emoji-item" data-emoji="' + emoji + '">' + emoji + '</button>';
-    }).join('');
+    var buttons = '';
 
-    return '<div class="emoji-panel" hidden>' + buttons + '</div>';
+    for (var i = 1; i <= COMMENT_EMOJI_COUNT; i++) {
+        var token = commentEmojiToken(i);
+        buttons += '<button type="button" class="emoji-item comment-emoji-item" data-emoji="' + token
+            + '" title="表情 ' + i + '" aria-label="表情 ' + i + '">'
+            + '<img src="' + commentEmojiSrc(i) + '" alt="" width="26" height="26" loading="lazy">'
+            + '</button>';
+    }
+
+    return '<div class="emoji-panel comment-emoji-panel" hidden><div class="comment-emoji-grid">'
+        + buttons + '</div></div>';
+}
+
+function appendCommentTextWithEmojis(container, value) {
+    var text = String(value || '');
+    var pattern = /:e(\d{2}):/g;
+    var lastIndex = 0;
+    var match;
+
+    while ((match = pattern.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            container.appendChild(doc.createTextNode(text.slice(lastIndex, match.index)));
+        }
+
+        var index = parseInt(match[1], 10);
+
+        if (index >= 1 && index <= COMMENT_EMOJI_COUNT) {
+            var img = doc.createElement('img');
+            img.className = 'comment-emoji';
+            img.src = commentEmojiSrc(index);
+            img.alt = '表情 ' + index;
+            img.width = 22;
+            img.height = 22;
+            container.appendChild(img);
+        } else {
+            container.appendChild(doc.createTextNode(match[0]));
+        }
+
+        lastIndex = pattern.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+        container.appendChild(doc.createTextNode(text.slice(lastIndex)));
+    }
 }
 
 function homeFormHTML(toggle, count) {
@@ -1481,18 +1634,12 @@ homeEmojiPanelHTML(),
         }
 
         if (field) {
-            field.focus();
+            focusHomeField(field, form);
         }
 
-        window.setTimeout(function () {
-            var rect = panel.getBoundingClientRect();
-            if (rect.top < 0 || rect.bottom > window.innerHeight) {
-                panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        }, 80);
     }
 
-    function setHomeReply(panel, id, name) {
+    function setHomeReply(panel, id, name, url, tag) {
         var form = panel && panel.querySelector('.home-comment-form');
         if (!form || !id) {
             return;
@@ -1500,6 +1647,8 @@ homeEmojiPanelHTML(),
 
         panel.dataset.parent = id;
         panel.dataset.replyName = name || '';
+        panel.dataset.replyUrl = url || '';
+        panel.dataset.replyTag = tag || '';
         form.classList.add('is-visible');
         form.classList.add('is-active');
         var hint = form.querySelector('.reply-hint');
@@ -1513,12 +1662,7 @@ homeEmojiPanelHTML(),
 
         var textarea = form.querySelector('textarea[name="text"], input[name="text"]');
         if (textarea) {
-            textarea.focus();
-        }
-
-        var rect = form.getBoundingClientRect();
-        if (rect.top < 0 || rect.bottom > window.innerHeight) {
-            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            focusHomeField(textarea, form);
         }
     }
 
@@ -1528,6 +1672,8 @@ homeEmojiPanelHTML(),
         }
         panel.dataset.parent = '0';
         panel.dataset.replyName = '';
+        panel.dataset.replyUrl = '';
+        panel.dataset.replyTag = '';
         var hint = panel.querySelector('.reply-hint');
         if (hint) {
             hint.hidden = true;
@@ -1565,11 +1711,40 @@ homeEmojiPanelHTML(),
         }
 
         var current = social.querySelector('.qzone-comment-list');
+        var anchorIndex = -1;
+        var anchorTop = 0;
 
         if (current && current.parentNode) {
+            var currentRect = current.getBoundingClientRect();
+            if (currentRect.top < window.innerHeight && currentRect.bottom > 0) {
+                var currentItems = current.querySelectorAll('.qzone-comment');
+                for (var i = 0; i < currentItems.length; i++) {
+                    var itemRect = currentItems[i].getBoundingClientRect();
+                    if (itemRect.bottom > 0) {
+                        anchorIndex = i;
+                        anchorTop = itemRect.top;
+                        break;
+                    }
+                }
+            }
             current.parentNode.replaceChild(next, current);
         } else {
             social.appendChild(next);
+        }
+
+        if (anchorIndex > -1) {
+            var nextItems = next.querySelectorAll('.qzone-comment');
+            var anchorNode = nextItems[Math.min(anchorIndex, nextItems.length - 1)];
+            if (anchorNode) {
+                var delta = anchorNode.getBoundingClientRect().top - anchorTop;
+                if (Math.abs(delta) > 1) {
+                    var root = document.documentElement;
+                    var previousBehavior = root.style.scrollBehavior;
+                    root.style.scrollBehavior = 'auto';
+                    window.scrollTo(0, window.pageYOffset + delta);
+                    root.style.scrollBehavior = previousBehavior;
+                }
+            }
         }
 
         var empty = panel.querySelector('.qzone-empty');
@@ -1582,15 +1757,16 @@ homeEmojiPanelHTML(),
         panel.classList.toggle('is-empty', !next.children.length);
     }
 
-    function refreshHomeCommentList(panel, toggle) {
+    function fetchFreshHomeComments(toggle) {
         var cid = toggle ? toggle.getAttribute('data-cid') : '';
 
-        if (!panel || !cid) {
-            return Promise.resolve(false);
+        if (!cid) {
+            return Promise.reject(new Error('missing cid'));
         }
 
         var url = window.location.pathname + window.location.search;
-        url += (url.indexOf('?') === -1 ? '?' : '&') + 'sleek_comment_refresh=' + Date.now();
+        url += (url.indexOf('?') === -1 ? '?' : '&') + 'sleek_comment_refresh=' + Date.now()
+            + '_' + Math.random().toString(36).slice(2, 6);
 
         return fetch(url, {
             credentials: 'same-origin',
@@ -1604,26 +1780,337 @@ homeEmojiPanelHTML(),
             var parsed = new DOMParser().parseFromString(html, 'text/html');
             var fresh = parsed.querySelector('#home-comments-' + cid)
                 || parsed.querySelector('.home-comments[data-cid="' + cid + '"]');
+            var list = fresh && fresh.querySelector('.qzone-comment-list');
 
-            if (!fresh) {
-                return false;
+            if (!fresh || !list) {
+                throw new Error('missing comments');
             }
 
-            var list = fresh.querySelector('.qzone-comment-list');
+            return {
+                fresh: fresh,
+                list: list,
+                count: fresh.querySelectorAll('.qzone-comment').length
+            };
+        });
+    }
 
-            if (!list) {
-                return false;
+    function freshListHasAuthor(list, author) {
+        var want = String(author || '').replace(/\s+/g, ' ').trim();
+        if (!want) {
+            return true;
+        }
+
+        return Array.prototype.some.call(list.querySelectorAll('.qzone-name'), function (node) {
+            return node.textContent.replace(/\s+/g, ' ').trim() === want;
+        });
+    }
+
+    function refreshHomeCommentList(panel, toggle, expected) {
+        if (!panel) {
+            return Promise.resolve(false);
+        }
+
+        return fetchFreshHomeComments(toggle).then(function (data) {
+            if (expected) {
+                if (typeof expected.minCount === 'number' && data.count < expected.minCount) {
+                    return false;
+                }
+                if (expected.author && !freshListHasAuthor(data.list, expected.author)) {
+                    return false;
+                }
             }
 
-            replaceHomeCommentList(panel, sanitizeCommentList(list));
-
-            var count = fresh.querySelectorAll('.qzone-comment').length;
-            updateHomeCount(toggle, count);
-            panel.dataset.count = String(count);
+            replaceHomeCommentList(panel, sanitizeCommentList(data.list));
+            updateHomeCount(toggle, data.count);
+            panel.dataset.count = String(data.count);
             return true;
         }).catch(function () {
             return false;
         });
+    }
+
+    function verifyHomeCommentSaved(panel, toggle, beforeCount, author) {
+        if (!panel) {
+            return Promise.resolve(false);
+        }
+
+        return fetchFreshHomeComments(toggle).then(function (data) {
+            if (data.count <= beforeCount) {
+                return false;
+            }
+            if (!freshListHasAuthor(data.list, author)) {
+                return false;
+            }
+
+            replaceHomeCommentList(panel, sanitizeCommentList(data.list));
+            updateHomeCount(toggle, data.count);
+            panel.dataset.count = String(data.count);
+            return true;
+        }).catch(function () {
+            return false;
+        });
+    }
+
+    function utf8BytesOf(str) {
+        var out = [];
+        for (var i = 0; i < str.length; i++) {
+            var code = str.charCodeAt(i);
+            if (code < 0x80) {
+                out.push(code);
+            } else if (code < 0x800) {
+                out.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+            } else if (code < 0xd800 || code >= 0xe000) {
+                out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+            } else {
+                i++;
+                var next = str.charCodeAt(i);
+                var cp = 0x10000 + (((code & 0x3ff) << 10) | (next & 0x3ff));
+                out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+            }
+        }
+        return out;
+    }
+
+    function md5Hex(input) {
+        var bytes = utf8BytesOf(String(input));
+        var shifts = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+            5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+            4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+            6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+        var k = [];
+        for (var i = 0; i < 64; i++) {
+            k[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+        }
+        var bitLen = bytes.length * 8;
+        bytes.push(0x80);
+        while (bytes.length % 64 !== 56) {
+            bytes.push(0);
+        }
+        var low = bitLen >>> 0;
+        var high = Math.floor(bitLen / 4294967296) >>> 0;
+        for (var j = 0; j < 4; j++) {
+            bytes.push((low >>> (j * 8)) & 0xff);
+        }
+        for (var j2 = 0; j2 < 4; j2++) {
+            bytes.push((high >>> (j2 * 8)) & 0xff);
+        }
+        var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+        for (var offset = 0; offset < bytes.length; offset += 64) {
+            var m = [];
+            for (var w = 0; w < 16; w++) {
+                var idx = offset + w * 4;
+                m[w] = (bytes[idx] | (bytes[idx + 1] << 8) | (bytes[idx + 2] << 16) | (bytes[idx + 3] << 24)) >>> 0;
+            }
+            var A = a0, B = b0, C = c0, D = d0;
+            for (var r = 0; r < 64; r++) {
+                var F, g;
+                if (r < 16) {
+                    F = (B & C) | (~B & D);
+                    g = r;
+                } else if (r < 32) {
+                    F = (D & B) | (~D & C);
+                    g = (5 * r + 1) % 16;
+                } else if (r < 48) {
+                    F = B ^ C ^ D;
+                    g = (3 * r + 5) % 16;
+                } else {
+                    F = C ^ (B | ~D);
+                    g = (7 * r) % 16;
+                }
+                F = (F + A + k[r] + m[g]) >>> 0;
+                A = D;
+                D = C;
+                C = B;
+                B = (B + ((F << shifts[r]) | (F >>> (32 - shifts[r])))) >>> 0;
+            }
+            a0 = (a0 + A) >>> 0;
+            b0 = (b0 + B) >>> 0;
+            c0 = (c0 + C) >>> 0;
+            d0 = (d0 + D) >>> 0;
+        }
+        function leHex(v) {
+            var out = '';
+            for (var n = 0; n < 4; n++) {
+                out += ('0' + ((v >>> (n * 8)) & 0xff).toString(16)).slice(-2);
+            }
+            return out;
+        }
+        return leHex(a0) + leHex(b0) + leHex(c0) + leHex(d0);
+    }
+
+    var crcTableCache = null;
+
+    function crc32Value(str) {
+        if (!crcTableCache) {
+            crcTableCache = [];
+            for (var n = 0; n < 256; n++) {
+                var c = n;
+                for (var k = 0; k < 8; k++) {
+                    c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+                }
+                crcTableCache[n] = c >>> 0;
+            }
+        }
+        var bytes = utf8BytesOf(String(str));
+        var crc = 0xffffffff;
+        for (var i = 0; i < bytes.length; i++) {
+            crc = (crcTableCache[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8)) >>> 0;
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function rawUrlEncode(str) {
+        return encodeURIComponent(str).replace(/[!'()*]/g, function (ch) {
+            return '%' + ch.charCodeAt(0).toString(16).toUpperCase();
+        });
+    }
+
+    function initialAvatarData(name) {
+        name = String(name == null ? '' : name).trim();
+        var chars = Array.from ? Array.from(name) : name.split('');
+        var initial = chars.length ? chars[0] : '?';
+        var hue = crc32Value(name) % 360;
+        var safe = initial.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">'
+            + '<rect width="60" height="60" rx="30" fill="hsl(' + hue + ',52%,58%)"/>'
+            + '<text x="30" y="31" text-anchor="middle" dominant-baseline="central" '
+            + 'font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="600" fill="#fff">'
+            + safe + '</text></svg>';
+        return 'data:image/svg+xml;charset=UTF-8,' + rawUrlEncode(svg);
+    }
+
+    function parseJsonArray(value) {
+        try {
+            var arr = JSON.parse(value || '[]');
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function friendNameKey(name) {
+        return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function homeIsFriend(panel, name, url) {
+        var hosts = parseJsonArray(panel.getAttribute('data-friend-hosts'));
+        var names = parseJsonArray(panel.getAttribute('data-friend-names'));
+        var siteUrl = String(url || '').trim();
+        if (siteUrl.indexOf('//') === 0) {
+            siteUrl = 'https:' + siteUrl;
+        }
+        if (/^https?:\/\//i.test(siteUrl)) {
+            try {
+                var host = new URL(siteUrl).hostname.toLowerCase().replace(/^www\./i, '');
+                if (host && hosts.indexOf(host) !== -1) {
+                    return true;
+                }
+            } catch (e) {
+                /* ignore */
+            }
+        }
+        var key = friendNameKey(name);
+        return !!key && names.indexOf(key) !== -1;
+    }
+
+    function homeAuthorTag(panel, form, author, url) {
+        var isLoggedIn = form && form.getAttribute('data-logged-in') === '1';
+        if (isLoggedIn && form.getAttribute('data-user-owner') === '1') {
+            return 'owner';
+        }
+        if (homeIsFriend(panel, author, url)) {
+            return 'friend';
+        }
+        return 'guest';
+    }
+
+    function buildCommentTag(kind, hasSite) {
+        if (kind !== 'owner' && kind !== 'friend' && kind !== 'guest') {
+            return null;
+        }
+        var tag = doc.createElement('span');
+        if (kind === 'owner') {
+            tag.className = 'qzone-owner';
+            tag.textContent = '博主';
+        } else if (kind === 'friend') {
+            tag.className = 'qzone-friend';
+            tag.title = '友链好友';
+            tag.textContent = '好友';
+        } else if (hasSite === false) {
+            tag.className = 'qzone-guest is-visitor';
+            tag.title = '访客';
+            tag.textContent = '访客';
+        } else {
+            tag.className = 'qzone-guest';
+            tag.title = '新朋友';
+            tag.textContent = '新朋友';
+        }
+        return tag;
+    }
+
+    function commentAvatarSource(panel, form, values) {
+        if (form && form.getAttribute('data-logged-in') === '1') {
+            return form.getAttribute('data-user-avatar') || panel.getAttribute('data-default-avatar') || '';
+        }
+        var email = String(values.mail || '').toLowerCase().trim();
+        if (!email) {
+            return panel.getAttribute('data-default-avatar') || '';
+        }
+        var mirror = String(panel.getAttribute('data-gravatar-mirror') || 'https://cravatar.cn/avatar/').trim();
+        if (!mirror) {
+            mirror = 'https://cravatar.cn/avatar/';
+        }
+        return mirror.replace(/\/+$/, '') + '/' + md5Hex(email) + '?d=mp&s=60';
+    }
+
+    function insertHomeCommentNode(list, item, parentId) {
+        var safeParent = String(parentId || '').replace(/[^0-9]/g, '');
+        if (!safeParent || safeParent === '0') {
+            list.appendChild(item);
+            return;
+        }
+        var target = list.querySelector('.qzone-comment[data-coid="' + safeParent + '"]');
+        if (!target) {
+            list.appendChild(item);
+            return;
+        }
+        var items = Array.prototype.slice.call(list.children).filter(function (node) {
+            return node.classList && node.classList.contains('qzone-comment');
+        });
+        var byCoid = {};
+        items.forEach(function (node) {
+            var coid = node.getAttribute('data-coid');
+            if (coid) {
+                byCoid[coid] = node;
+            }
+        });
+        var isDescendant = function (node) {
+            var walk = node.getAttribute('data-parent');
+            var guard = 0;
+            while (walk && walk !== '0' && guard < 20) {
+                if (String(walk) === safeParent) {
+                    return true;
+                }
+                var parentNode = byCoid[String(walk)];
+                if (!parentNode) {
+                    break;
+                }
+                walk = parentNode.getAttribute('data-parent');
+                guard++;
+            }
+            return false;
+        };
+        var ref = target;
+        var start = items.indexOf(target);
+        for (var i = start + 1; i < items.length; i++) {
+            if (isDescendant(items[i])) {
+                ref = items[i];
+            } else {
+                break;
+            }
+        }
+        list.insertBefore(item, ref.nextSibling);
     }
 
     function appendHomeComment(panel, values, pending, parentId) {
@@ -1655,15 +2142,31 @@ homeEmojiPanelHTML(),
             empty.parentNode.removeChild(empty);
         }
 
+        var formEl = panel.querySelector('.home-comment-form');
+        var isReply = parentId && parentId !== '0';
+
         var item = doc.createElement('div');
-        item.className = 'qzone-comment' + (parentId && parentId !== '0' ? ' is-reply' : '');
+        item.className = 'qzone-comment' + (isReply ? ' is-reply' : '');
+        item.setAttribute('data-parent', isReply ? String(parentId) : '0');
 
         var avatar = doc.createElement('img');
         avatar.className = 'qzone-avatar';
-        avatar.src = panel.getAttribute('data-default-avatar') || '';
+        var avatarSrc = commentAvatarSource(panel, formEl, values);
+        var initialAvatar = initialAvatarData(values.author);
         avatar.alt = '';
-        avatar.width = parentId && parentId !== '0' ? 26 : 30;
+        avatar.width = isReply ? 26 : 30;
         avatar.height = avatar.width;
+        avatar.setAttribute('loading', 'eager');
+        avatar.referrerPolicy = 'no-referrer';
+        avatar.style.backgroundImage = 'url("' + initialAvatar + '")';
+        avatar.style.backgroundPosition = 'center';
+        avatar.style.backgroundSize = 'cover';
+        avatar.style.backgroundRepeat = 'no-repeat';
+        avatar.onerror = function () {
+            this.onerror = null;
+            this.src = initialAvatar;
+        };
+        avatar.src = avatarSrc;
 
         var body = doc.createElement('div');
         body.className = 'qzone-body';
@@ -1674,6 +2177,27 @@ homeEmojiPanelHTML(),
         var name = doc.createElement('span');
         name.className = 'qzone-name';
         name.textContent = values.author;
+        var authorSiteUrl = String(values.url || '').trim();
+        if (authorSiteUrl.indexOf('//') === 0) {
+            authorSiteUrl = 'https:' + authorSiteUrl;
+        }
+        if (/^https?:\/\//i.test(authorSiteUrl)) {
+            var nameLink = doc.createElement('a');
+            nameLink.className = 'qzone-name comment-site-link';
+            nameLink.href = authorSiteUrl;
+            nameLink.target = '_blank';
+            nameLink.rel = 'nofollow ugc noopener noreferrer';
+            nameLink.setAttribute('data-site-jump', '1');
+            try {
+                nameLink.setAttribute('data-site-host', new URL(authorSiteUrl).hostname.replace(/^www\./i, ''));
+            } catch (e) {
+                nameLink.setAttribute('data-site-host', '');
+            }
+            nameLink.textContent = values.author;
+            name = nameLink;
+        } else {
+            authorSiteUrl = '';
+        }
 
         var time = doc.createElement('time');
         time.className = 'qzone-time';
@@ -1684,6 +2208,12 @@ homeEmojiPanelHTML(),
 
         head.appendChild(name);
 
+        var authorTagKind = homeAuthorTag(panel, formEl, values.author, values.url);
+        var authorTag = buildCommentTag(authorTagKind, !!authorSiteUrl);
+        if (authorTag) {
+            head.appendChild(authorTag);
+        }
+
         if (pending) {
             var badge = doc.createElement('span');
             badge.className = 'qzone-pending';
@@ -1691,29 +2221,67 @@ homeEmojiPanelHTML(),
             head.appendChild(badge);
         }
 
-        
-
         var text = doc.createElement('div');
         text.className = 'qzone-text';
+        var textMain = doc.createElement('span');
+        textMain.className = 'qzone-text-main';
 
         if (parentId && parentId !== '0' && panel.dataset.replyName) {
             var replyTo = doc.createElement('span');
             replyTo.className = 'qzone-reply-to';
+            var replyPerson = doc.createElement('span');
+            replyPerson.className = 'qzone-reply-person';
             var replyName = doc.createElement('b');
-            replyName.textContent = panel.dataset.replyName;
+            var replySiteUrl = String(panel.dataset.replyUrl || '').trim();
+            if (replySiteUrl.indexOf('//') === 0) {
+                replySiteUrl = 'https:' + replySiteUrl;
+            }
+            if (/^https?:\/\//i.test(replySiteUrl)) {
+                var replyLink = doc.createElement('a');
+                replyLink.className = 'qzone-reply-author comment-site-link';
+                replyLink.href = replySiteUrl;
+                replyLink.target = '_blank';
+                replyLink.rel = 'nofollow ugc noopener noreferrer';
+                replyLink.setAttribute('data-site-jump', '1');
+                try {
+                    replyLink.setAttribute('data-site-host', new URL(replySiteUrl).hostname.replace(/^www\./i, ''));
+                } catch (e) {
+                    replyLink.setAttribute('data-site-host', '');
+                }
+                replyLink.textContent = panel.dataset.replyName;
+                replyName.appendChild(replyLink);
+            } else {
+                replyName.textContent = panel.dataset.replyName;
+            }
+            replyPerson.appendChild(replyName);
+            var replyTagKind = panel.dataset.replyTag || homeAuthorTag(panel, formEl, panel.dataset.replyName || '', replySiteUrl);
+            var replyTag = buildCommentTag(replyTagKind, !!replySiteUrl);
+            if (replyTag) {
+                replyPerson.appendChild(replyTag);
+            }
+            replyPerson.appendChild(doc.createTextNode('：'));
             replyTo.appendChild(doc.createTextNode('回复 '));
-            replyTo.appendChild(replyName);
-            replyTo.appendChild(doc.createTextNode('：'));
-            text.appendChild(replyTo);
+            replyTo.appendChild(replyPerson);
+            textMain.appendChild(replyTo);
         }
 
-        text.appendChild(doc.createTextNode(values.text));
+        appendCommentTextWithEmojis(textMain, values.text);
+        text.appendChild(textMain);
         body.appendChild(head);
         body.appendChild(text);
 
         var foot = doc.createElement('div');
         foot.className = 'qzone-foot';
         foot.appendChild(time);
+        var optimisticReply = doc.createElement('button');
+        optimisticReply.type = 'button';
+        optimisticReply.className = 'qzone-reply';
+        optimisticReply.setAttribute('data-reply-to', '');
+        optimisticReply.setAttribute('data-reply-name', values.author);
+        optimisticReply.setAttribute('data-reply-url', authorSiteUrl);
+        optimisticReply.setAttribute('data-reply-tag', authorTagKind || 'guest');
+        optimisticReply.textContent = '回复';
+        foot.appendChild(optimisticReply);
         body.appendChild(foot);
 
         var input = panel.querySelector('input[name="text"], textarea[name="text"]');
@@ -1724,10 +2292,11 @@ homeEmojiPanelHTML(),
 
         item.appendChild(avatar);
         item.appendChild(body);
-        list.appendChild(item);
+        insertHomeCommentNode(list, item, parentId);
         panel.classList.remove('is-empty');
 
-        item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // 不在发送后自动滚动，避免页面跳动；保持用户当前浏览位置
+        return item;
     }
 
     function submitHomeComment(form) {
@@ -1742,6 +2311,7 @@ homeEmojiPanelHTML(),
             return;
         }
 
+        var isLoggedIn = form.getAttribute('data-logged-in') === '1';
         var authorField = form.elements['author'];
         var mailField = form.elements['mail'];
         var urlField = form.elements['url'];
@@ -1750,15 +2320,23 @@ homeEmojiPanelHTML(),
             author: authorField ? authorField.value.trim() : '',
             mail: mailField ? mailField.value.trim() : '',
             url: urlField ? urlField.value.trim() : '',
-            text: textField ? textField.value.trim() : ''
+            text: textField ? textField.value.trim() : '',
+            token: form.elements['_'] ? form.elements['_'].value : ''
         };
 
-        if (!values.author) {
+        if (isLoggedIn) {
+            values.author = values.author || form.getAttribute('data-user-name') || '';
+            values.mail = values.mail || form.getAttribute('data-user-mail') || '';
+            values.url = values.url || form.getAttribute('data-user-url') || '';
+        }
+
+        if (!isLoggedIn && !values.author) {
             form.classList.add('is-active');
             showHomeNotice(panel, '请填写称呼。', 'error');
             if (authorField) {
                 authorField.focus();
             }
+            revealHomeNotice(panel);
             return;
         }
         if (!values.text) {
@@ -1767,22 +2345,25 @@ homeEmojiPanelHTML(),
             if (textField) {
                 textField.focus();
             }
+            revealHomeNotice(panel);
             return;
         }
-        if (toggle.getAttribute('data-require-mail') === '1' && !values.mail) {
+        if (!isLoggedIn && toggle.getAttribute('data-require-mail') === '1' && !values.mail) {
             form.classList.add('is-active');
             showHomeNotice(panel, '请填写邮箱地址。', 'error');
             if (mailField) {
                 mailField.focus();
             }
+            revealHomeNotice(panel);
             return;
         }
-        if (toggle.getAttribute('data-require-url') === '1' && !values.url) {
+        if (!isLoggedIn && toggle.getAttribute('data-require-url') === '1' && !values.url) {
             form.classList.add('is-active');
             showHomeNotice(panel, '请填写网站地址。', 'error');
             if (urlField) {
                 urlField.focus();
             }
+            revealHomeNotice(panel);
             return;
         }
 
@@ -1803,14 +2384,83 @@ homeEmojiPanelHTML(),
 
         var beforeCount = parseInt(panel.dataset.count || '0', 10);
         var parentId = panel.dataset.parent || '0';
+        var previousReplyName = panel.dataset.replyName || '';
+        var previousReplyUrl = panel.dataset.replyUrl || '';
+        var previousReplyTag = panel.dataset.replyTag || '';
+        var submittedText = values.text;
 
-        submitHomeViaFrame(
+        // 先在页面中立即显示评论，不等待服务器响应和重定向
+        var optimisticItem = appendHomeComment(panel, values, false, parentId);
+        if (optimisticItem) {
+            optimisticItem.classList.add('is-optimistic');
+        }
+        updateHomeCount(toggle, beforeCount + 1);
+        panel.dataset.count = String(beforeCount + 1);
+        panel.dataset.parent = '0';
+        panel.dataset.replyName = '';
+        panel.dataset.replyUrl = '';
+        panel.dataset.replyTag = '';
+
+        var hint = form.querySelector('.reply-hint');
+        if (hint) {
+            hint.hidden = true;
+        }
+
+        var composerCleared = false;
+
+        function finishHomeSubmit() {
+            form.dataset.busy = '0';
+            if (button) {
+                button.disabled = false;
+                button.classList.remove('is-loading');
+                button.innerHTML = originalButton;
+            }
+        }
+
+        function clearHomeComposer() {
+            if (composerCleared) {
+                return;
+            }
+            composerCleared = true;
+            if (textField) {
+                textField.value = '';
+            }
+            form.classList.remove('is-active');
+            form.classList.remove('is-visible');
+        }
+
+        function restoreHomeComposer() {
+            composerCleared = false;
+            panel.dataset.parent = parentId;
+            panel.dataset.replyName = previousReplyName;
+            panel.dataset.replyUrl = previousReplyUrl;
+            panel.dataset.replyTag = previousReplyTag;
+            if (hint) {
+                hint.hidden = !parentId || parentId === '0';
+                var hintText = hint.querySelector('.reply-hint-text');
+                if (hintText && parentId && parentId !== '0') {
+                    hintText.textContent = '正在回复 @' + (previousReplyName || '评论');
+                }
+            }
+            if (textField) {
+                textField.value = submittedText;
+            }
+            form.classList.add('is-visible');
+            form.classList.add('is-active');
+        }
+
+        clearHomeComposer();
+
+        submitHomeViaFetch(
+            form.getAttribute('action'),
             toggle.getAttribute('data-permalink'),
             values,
             parentId,
             beforeCount
         ).then(function (result) {
-            saveCommentProfile(values);
+            if (!isLoggedIn) {
+                saveCommentProfile(values);
+            }
 
             var count = parseInt(result.count, 10);
             if (isNaN(count)) {
@@ -1818,204 +2468,135 @@ homeEmojiPanelHTML(),
             }
 
             if (result.pending) {
-                appendHomeComment(panel, values, true, parentId);
-            } else {
-                // The submit frame contains the article-comment list, not the
-                // QZone feed list. Refresh the feed list so the new comment has
-                // its real avatar, reply button and nested structure.
-                refreshHomeCommentList(panel, toggle).then(function (fresh) {
-                    if (!fresh) {
-                        appendHomeComment(panel, values, false, parentId);
+                if (optimisticItem) {
+                    var pendingHead = optimisticItem.querySelector('.qzone-head');
+                    if (pendingHead) {
+                        var badge = doc.createElement('span');
+                        badge.className = 'qzone-pending';
+                        badge.textContent = '待审核';
+                        pendingHead.appendChild(badge);
                     }
+                }
+            } else {
+                // 用服务器列表替换临时评论；若列表还未包含新评论则保留临时评论
+                refreshHomeCommentList(panel, toggle, {
+                    minCount: beforeCount + 1,
+                    author: values.author
                 });
             }
 
             updateHomeCount(toggle, count);
             panel.dataset.count = String(count);
-            panel.dataset.parent = '0';
-            panel.dataset.replyName = '';
-
-            var hint = form.querySelector('.reply-hint');
-            if (hint) {
-                hint.hidden = true;
-            }
-
-            if (textField) {
-                textField.value = '';
-            }
-
-            form.dataset.busy = '0';
-            form.classList.remove('is-active');
-            form.classList.remove('is-visible');
-
-            if (button) {
-                button.disabled = false;
-                button.classList.remove('is-loading');
-                button.innerHTML = originalButton;
-            }
+            clearHomeComposer();
+            finishHomeSubmit();
 
             if (result.pending) {
-            showHomeNotice(panel, '评论已提交，审核通过后显示。', 'success');
-        } else {
-            hideHomeNotice(panel);
-        }
-        }).catch(function (error) {
-            showHomeNotice(panel, (error && error.message) || '评论提交失败，请稍后再试。', 'error');
-            form.dataset.busy = '0';
-            if (button) {
-                button.disabled = false;
-                button.classList.remove('is-loading');
-                button.innerHTML = originalButton;
+                showHomeNotice(panel, '评论已提交，审核通过后显示。', 'success');
+            } else {
+                hideHomeNotice(panel);
             }
+        }).catch(function (error) {
+            // 请求异常时核对评论是否其实已写入，避免误删已提交的评论
+            verifyHomeCommentSaved(panel, toggle, beforeCount, values.author).then(function (saved) {
+                if (saved) {
+                    clearHomeComposer();
+                    finishHomeSubmit();
+                    hideHomeNotice(panel);
+                    return;
+                }
+
+                if (optimisticItem && optimisticItem.parentNode) {
+                    optimisticItem.parentNode.removeChild(optimisticItem);
+                }
+                refreshHomeCommentList(panel, toggle);
+                updateHomeCount(toggle, beforeCount);
+                panel.dataset.count = String(beforeCount);
+                panel.classList.toggle('is-empty', !panel.querySelector('.qzone-comment'));
+                restoreHomeComposer();
+                var errMessage = (error && error.message) || '评论提交失败，请稍后再试。';
+                if (/failed to fetch|load failed|networkerror|network request/i.test(errMessage)) {
+                    errMessage = '网络异常，评论未提交，请稍后重试。';
+                }
+                showHomeNotice(panel, errMessage, 'error');
+                revealHomeNotice(panel);
+                finishHomeSubmit();
+            });
         });
     }
 
-    function submitHomeViaFrame(permalink, values, parentId, beforeCount) {
+    function submitHomeViaFetch(commentUrl, permalink, values, parentId, beforeCount) {
         return new Promise(function (resolve, reject) {
-            var frame = doc.createElement('iframe');
-            frame.className = 'sleek-hidden-frame';
-            frame.setAttribute('aria-hidden', 'true');
-            frame.setAttribute('tabindex', '-1');
-            frame.title = '评论提交';
-            doc.body.appendChild(frame);
-
-            var finished = false;
-            var initialDoc = null;
-
-            function finish(callback, value) {
-                if (finished) {
-                    return;
-                }
-                finished = true;
-                if (frame.parentNode) {
-                    frame.parentNode.removeChild(frame);
-                }
-                callback(value);
+            var pageUrl = window.location.href;
+            try {
+                pageUrl = new URL(permalink || window.location.href, window.location.href).href;
+            } catch (e) {
+                /* keep current page */
             }
 
-            function fail(message) {
-                finish(reject, new Error(message));
+            var endpoint = pageUrl.replace(/\/+$/, '') + '/comment';
+            try {
+                if (commentUrl) {
+                    endpoint = new URL(commentUrl, window.location.href).href;
+                }
+            } catch (e) {
+                /* fall back to permalink + /comment */
             }
 
-            function waitForForm(started) {
-                if (finished) {
-                    return;
+            var body = new URLSearchParams();
+            ['author', 'mail', 'url', 'text'].forEach(function (name) {
+                body.set(name, values[name] || '');
+            });
+            body.set('_', values.token || '');
+            body.set('parent', String(parentId || '0'));
+
+            var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            var timer = controller ? window.setTimeout(function () {
+                controller.abort();
+            }, 30000) : 0;
+
+            fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                },
+                body: body.toString(),
+                credentials: 'same-origin',
+                redirect: 'manual',
+                referrer: pageUrl,
+                referrerPolicy: 'unsafe-url',
+                signal: controller ? controller.signal : undefined
+            }).then(function (response) {
+                if (timer) {
+                    window.clearTimeout(timer);
                 }
-                var frameDoc = null;
-                try {
-                    frameDoc = frame.contentDocument;
-                } catch (e) {
-                    frameDoc = null;
-                }
-
-                if (frameDoc && frameDoc.querySelector('#comment-form')) {
-                    initialDoc = frameDoc;
-                    fillAndSubmit(frameDoc);
-                    return;
-                }
-
-                if (Date.now() - started > 15000) {
-                    fail('文章页加载超时，请重试。');
-                    return;
-                }
-
-                window.setTimeout(function () {
-                    waitForForm(started);
-                }, 100);
-            }
-
-            function fillAndSubmit(frameDoc) {
-                var form = frameDoc.querySelector('#comment-form')
-                    || frameDoc.querySelector('.respond form');
-
-                if (!form) {
-                    fail('该文章的评论已关闭。');
-                    return;
-                }
-
-                ['author', 'mail', 'url', 'text'].forEach(function (name) {
-                    var field = form.elements[name];
-                    if (field) {
-                        field.value = values[name] || '';
-                    }
-                });
-
-                var parent = form.elements['parent'];
-                if (!parent) {
-                    parent = frameDoc.createElement('input');
-                    parent.type = 'hidden';
-                    parent.name = 'parent';
-                    form.appendChild(parent);
-                }
-                parent.value = parentId || '0';
-
-                var tokenStart = Date.now();
-
-                function addTokenEvents() {
-                    ['scroll', 'mousemove', 'keyup', 'touchstart'].forEach(function (type) {
-                        try {
-                            var EventCtor = frame.contentWindow.Event;
-                            frame.contentWindow.dispatchEvent(new EventCtor(type));
-                        } catch (e) {
-                            /* ignore */
-                        }
+                if (response.type === 'opaqueredirect' || response.status === 0 || response.status === 301 || response.status === 302 || response.status === 303) {
+                    resolve({
+                        listHTML: '',
+                        canComment: true,
+                        count: beforeCount + 1,
+                        pending: false
                     });
+                    return Promise.resolve();
                 }
-
-                function submitWhenReady() {
-                    if (finished) {
-                        return;
-                    }
-
-                    addTokenEvents();
-
-                    var token = form.querySelector('input[name="_"]');
-                    if (!token && Date.now() - tokenStart < 700) {
-                        window.setTimeout(submitWhenReady, 100);
-                        return;
-                    }
-
-                    try {
-                        window.HTMLFormElement.prototype.submit.call(form);
-                    } catch (e) {
-                        fail('无法提交评论。');
-                        return;
-                    }
-                    waitForResult(Date.now());
-                }
-
-                submitWhenReady();
-            }
-
-            function waitForResult(started) {
-                if (finished) {
-                    return;
-                }
-
-                var frameDoc = null;
-                try {
-                    frameDoc = frame.contentDocument;
-                } catch (e) {
-                    frameDoc = null;
-                }
-
-                if (frameDoc && frameDoc !== initialDoc) {
-                    if (!frameDoc.body || frameDoc.readyState === 'loading') {
-                        window.setTimeout(function () {
-                            waitForResult(started);
-                        }, 100);
-                        return;
-                    }
-
-                    var root = frameDoc.querySelector('#comments');
-                    if (!root) {
-                        var errorNode = frameDoc.querySelector('h1, .error, .message');
-                        var errorText = (errorNode ? errorNode.textContent : (frameDoc.body ? frameDoc.body.textContent : ''))
+                return response.text().then(function (html) {
+                    if (!response.ok) {
+                        var errDoc = new DOMParser().parseFromString(html, 'text/html');
+                        var errText = (errDoc.body ? errDoc.body.textContent : '')
                             .replace(/\s+/g, ' ')
                             .trim()
                             .slice(0, 100);
-                        fail(errorText || '提交失败，请稍后重试。');
-                        return;
+                        throw new Error(errText || ('提交失败（HTTP ' + response.status + '）'));
+                    }
+
+                    var parsed = new DOMParser().parseFromString(html, 'text/html');
+                    var root = parsed.querySelector('#comments');
+                    if (!root) {
+                        var errorNode = parsed.querySelector('h1, .error, .message');
+                        var message = (errorNode ? errorNode.textContent : (parsed.body ? parsed.body.textContent : ''))
+                            .replace(/\s+/g, ' ')
+                            .trim()
+                            .slice(0, 100);
+                        throw new Error(message || '提交失败，请稍后重试。');
                     }
 
                     var list = root.querySelector('.comment-list');
@@ -2031,31 +2612,26 @@ homeEmojiPanelHTML(),
                     }
 
                     if (!pending && count <= beforeCount && !hasText) {
-                        fail('评论未能提交，请刷新后重试或前往文章页评论。');
-                        return;
+                        throw new Error('评论未能提交，请刷新后重试或前往文章页评论。');
                     }
 
-                    finish(resolve, {
+                    resolve({
                         listHTML: sanitizeCommentList(list),
                         canComment: !!root.querySelector('.respond form'),
                         count: count,
                         pending: pending
                     });
+                });
+            }).catch(function (error) {
+                if (timer) {
+                    window.clearTimeout(timer);
+                }
+                if (error && error.name === 'AbortError') {
+                    reject(new Error('提交超时，请刷新后重试。'));
                     return;
                 }
-
-                if (Date.now() - started > 20000) {
-                    fail('提交超时，请刷新后重试。');
-                    return;
-                }
-
-                window.setTimeout(function () {
-                    waitForResult(started);
-                }, 100);
-            }
-
-            frame.src = permalink;
-            waitForForm(Date.now());
+                reject(error);
+            });
         });
     }
 
@@ -2075,9 +2651,10 @@ homeEmojiPanelHTML(),
                 if (sayPanel.hidden) {
                     toggleHomePanel(sayToggle);
                 } else {
-                    var sayInput = sayPanel.querySelector('textarea');
+                    var sayForm = sayPanel.querySelector('.home-comment-form');
+                    var sayInput = sayPanel.querySelector('textarea[name="text"], input[name="text"]');
                     if (sayInput) {
-                        sayInput.focus();
+                        focusHomeField(sayInput, sayForm);
                     }
                 }
             }
@@ -2098,8 +2675,6 @@ homeEmojiPanelHTML(),
                 event.preventDefault();
                 if (panel.hidden) {
                     toggleHomePanel(toggle);
-                } else {
-                    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }
             }
             return;
@@ -2164,7 +2739,9 @@ homeEmojiPanelHTML(),
             setHomeReply(
                 qzonePanel,
                 qzoneReply.getAttribute('data-reply-to'),
-                qzoneReply.getAttribute('data-reply-name')
+                qzoneReply.getAttribute('data-reply-name'),
+                qzoneReply.getAttribute('data-reply-url'),
+                qzoneReply.getAttribute('data-reply-tag') || ''
             );
             return;
         }
@@ -2474,12 +3051,14 @@ function syncLikeSummary(cid, count) {
 
         $all('[data-like-cid]').forEach(function (button) {
             var cid = String(button.getAttribute('data-like-cid') || '');
-            var isLiked = liked.indexOf(cid) !== -1 || button.classList.contains('is-liked');
+            var isLiked = button.classList.contains('is-liked');
 
             setLikeButtonState(button, isLiked);
 
             if (isLiked && liked.indexOf(cid) === -1) {
                 rememberLikedPost(cid);
+            } else if (!isLiked && liked.indexOf(cid) !== -1) {
+                forgetLikedPost(cid);
             }
         });
     }
@@ -2531,13 +3110,43 @@ function syncLikeSummary(cid, count) {
         event.preventDefault();
 
         var wasLiked = button.classList.contains('is-liked') || readLikedPosts().indexOf(String(cid)) !== -1;
+        var nextLiked = !wasLiked;
         var client = likeClientId();
         var requestUrl = url + (url.indexOf('?') === -1 ? '?' : '&') + 'action=' + (wasLiked ? 'unlike' : 'like')
             + (client ? '&client=' + encodeURIComponent(client) : '');
+        var items = $all('[data-like-cid="' + cid + '"]');
+        var snapshots = [];
+        var optimisticCount = 0;
+
+        items.forEach(function (item, index) {
+            var counter = item.querySelector('.like-count');
+            var countText = counter ? String(counter.textContent || '').trim() : '';
+            var currentCount = /^\d+$/.test(countText) ? parseInt(countText, 10) : 0;
+
+            if (index === 0) {
+                optimisticCount = Math.max(0, currentCount + (nextLiked ? 1 : -1));
+            }
+
+            snapshots.push({
+                item: item,
+                count: counter ? counter.textContent : '',
+                liked: item.classList.contains('is-liked'),
+                pressed: item.getAttribute('aria-pressed'),
+                title: item.getAttribute('title'),
+                ariaLabel: item.getAttribute('aria-label')
+            });
+
+            /* 先乐观更新，点按即时有反馈；服务端返回后再校准 */
+            if (counter) {
+                counter.textContent = optimisticCount;
+            }
+
+            setLikeButtonState(item, nextLiked);
+        });
 
         likeBusy[cid] = true;
         button.dataset.busy = '1';
-        $all('[data-like-cid="' + cid + '"]').forEach(function (item) {
+        items.forEach(function (item) {
             item.disabled = true;
             item.classList.add('is-loading');
         });
@@ -2547,6 +3156,9 @@ function syncLikeSummary(cid, count) {
             cache: 'no-store',
             headers: { 'Accept': 'application/json' }
         }).then(function (response) {
+            if (!response.ok) {
+                throw new Error('Like failed');
+            }
             return response.json();
         }).then(function (data) {
             if (!data || !data.ok) {
@@ -2559,9 +3171,8 @@ function syncLikeSummary(cid, count) {
                 forgetLikedPost(cid);
             }
 
-            $all('[data-like-cid="' + cid + '"]').forEach(function (item) {
+            items.forEach(function (item) {
                 var counter = item.querySelector('.like-count');
-                var wasItemLiked = item.classList.contains('is-liked');
 
                 if (counter) {
                     counter.textContent = data.count;
@@ -2573,7 +3184,7 @@ function syncLikeSummary(cid, count) {
                 item.classList.remove('is-loading');
                 setLikeButtonState(item, !!data.liked);
 
-                if (data.liked && !wasItemLiked) {
+                if (data.liked && !wasLiked) {
                     item.classList.remove('is-popping');
                     void item.offsetWidth;
                     item.classList.add('is-popping');
@@ -2585,14 +3196,29 @@ function syncLikeSummary(cid, count) {
 
             syncLikeSummary(cid, Number(data.count) || 0);
         }).catch(function () {
-            $all('[data-like-cid="' + cid + '"]').forEach(function (item) {
+            snapshots.forEach(function (snap) {
+                var item = snap.item;
+                var counter = item.querySelector('.like-count');
+
+                if (counter) {
+                    counter.textContent = snap.count;
+                }
+
+                item.classList.toggle('is-liked', !!snap.liked);
+                item.setAttribute('aria-pressed', snap.pressed === null ? (snap.liked ? 'true' : 'false') : snap.pressed);
+                if (snap.title !== null) {
+                    item.setAttribute('title', snap.title);
+                }
+                if (snap.ariaLabel !== null) {
+                    item.setAttribute('aria-label', snap.ariaLabel);
+                }
                 item.disabled = false;
                 item.classList.remove('is-loading');
             });
         }).finally(function () {
             delete likeBusy[cid];
             button.dataset.busy = '0';
-            $all('[data-like-cid="' + cid + '"]').forEach(function (item) {
+            items.forEach(function (item) {
                 item.disabled = false;
                 item.classList.remove('is-loading');
             });
@@ -2632,33 +3258,22 @@ document.addEventListener('click', function (event) {
 });
 
 $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (img) {
-        function dropAvatar() {
-            if (img.parentNode) {
-                img.parentNode.removeChild(img);
+        function recoverAvatar() {
+            if (img.getAttribute('data-avatar-retry') !== '1') {
+                img.setAttribute('data-avatar-retry', '1');
+                var src = img.getAttribute('src') || '';
+                if (src) {
+                    img.src = src + (src.indexOf('?') > -1 ? '&' : '?') + '_r=' + Date.now();
+                    return;
+                }
             }
+            img.style.display = 'none';
         }
 
-        if (img.complete) {
-            if (!img.naturalWidth) {
-                dropAvatar();
-            }
-            return;
+        img.addEventListener('error', recoverAvatar);
+        if (img.complete && !img.naturalWidth) {
+            recoverAvatar();
         }
-
-        var timer = window.setTimeout(function () {
-            if (!img.complete || !img.naturalWidth) {
-                dropAvatar();
-            }
-        }, 1800);
-
-        img.addEventListener('load', function () {
-            window.clearTimeout(timer);
-        }, { once: true });
-
-        img.addEventListener('error', function () {
-            window.clearTimeout(timer);
-            dropAvatar();
-        }, { once: true });
     });
 
     $all('.post-nav .pn-item').forEach(function (item) {
@@ -3968,60 +4583,101 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
 
     var CLIENT_KEY = 'sleek-like-client';
     var LABELS = {
-        like: '喜欢', thumb: '点赞', music: '好听', muyu: '敲木鱼', flirt: '花心',
-        cool: '酷', yes: '同意', no: '反对', sigh: '叹息', wry: '苦笑'
+        like: '爱心眼', smile: '微笑', gentle: '浅笑', shock: '吃惊',
+        cry: '大哭', sad: '难过', sleepy: '犯困', wave: '打招呼',
+        flushed: '脸红', kiss: '亲亲', cool: '酷', playful: '俏皮', grin: '大笑'
     };
-    var ORDER = ['like', 'thumb', 'music', 'muyu', 'flirt', 'cool', 'yes', 'no', 'sigh', 'wry'];
-    var LEGACY = { heart: 'like', love: 'flirt', haha: 'wry', wow: 'sigh' };
-
-    var emojiBase = '';
-
-    var FILE_TAIL = /-[a-z0-9]+\.png(?:\?v=[^&]*)?$/i;
+    var ORDER = [
+        'like', 'smile', 'gentle', 'shock', 'cry', 'sad', 'sleepy',
+        'wave', 'flushed', 'kiss', 'cool', 'playful', 'grin'
+    ];
+    var LEGACY = {
+        heart: 'like', thumb: 'like',
+        love: 'kiss', flirt: 'kiss', tea: 'kiss', sleazy: 'kiss',
+        haha: 'grin', happy: 'grin', tonguebig: 'grin', biglaugh: 'grin',
+        wow: 'shock', wry: 'shock', awkward: 'shock', run: 'shock',
+        sorry: 'shock', coldsweat: 'shock', sweat: 'shock', daze: 'shock',
+        yes: 'smile', bow: 'smile',
+        no: 'gentle', sigh: 'sad', whisk: 'gentle', drool: 'gentle',
+        fakesmile: 'gentle', disdain: 'gentle',
+        weary: 'sad',
+        muyu: 'sleepy', zen: 'sleepy', free: 'sleepy', sleep: 'sleepy', sleepy: 'sleepy',
+        music: 'cool', cool: 'cool', think: 'cool', sideeye: 'cool', smug: 'cool',
+        badsmile: 'playful', tongue: 'playful', wink: 'playful',
+        laughcry: 'cry', sob: 'cry',
+        angry: 'flushed', roar: 'flushed'
+    };
 
     function emojiSrc(key) {
-        var probe = document.querySelector('.reaction-emoji[src]');
         var base = window.__sleekReactionBase || '/usr/themes/carefree/assets/img/reactions/';
-        var suffix = '-v2.png?v=4';
-
-        if (probe) {
-            var src = probe.getAttribute('src') || '';
-            var match = src.match(FILE_TAIL);
-
-            if (match) {
-                suffix = match[0];
-            }
-
-            return src.replace(/[^/]+$/, key + suffix);
-        }
-
-        return base + key + suffix;
+        return base + 'blob/' + key + '.gif?v=12';
     }
 
     function emojiImg(key, size) {
         return '<img class="reaction-emoji" src="' + emojiSrc(key) + '" alt="" width="' + size + '" height="' + size + '" loading="lazy">';
     }
 
-    function clientId() {
+    function readCookie(name) {
         try {
-            var id = localStorage.getItem(CLIENT_KEY);
+            var parts = document.cookie ? document.cookie.split('; ') : [];
 
-            if (!id) {
+            for (var i = 0; i < parts.length; i++) {
+                var pair = parts[i].split('=');
+
+                if (pair[0] === name) {
+                    return decodeURIComponent(pair.slice(1).join('=') || '');
+                }
+            }
+        } catch (e) {
+            /* ignore */
+        }
+
+        return '';
+    }
+
+    function clientId() {
+        var cookieId = readCookie('sleek_client');
+        var stored = '';
+
+        try {
+            stored = localStorage.getItem(CLIENT_KEY) || '';
+        } catch (e) {
+            /* ignore */
+        }
+
+        /* 服务端按 cookie 识别当前用户，优先沿用同一个 id，避免无法取消 */
+        var id = cookieId || stored;
+
+        if (!id) {
+            try {
                 id = (window.crypto && typeof window.crypto.randomUUID === 'function')
                     ? window.crypto.randomUUID().replace(/-/g, '')
                     : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+            } catch (e) {
+                id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+            }
+        }
+
+        try {
+            if (stored !== id) {
                 localStorage.setItem(CLIENT_KEY, id);
             }
-
-            try {
-                document.cookie = 'sleek_client=' + id + ';path=/;max-age=31536000;samesite=Lax';
-            } catch (e) {
-                /* ignore */
-            }
-
-            return id;
         } catch (e) {
+            /* ignore */
+        }
+
+        try {
+            document.cookie = 'sleek_client=' + encodeURIComponent(id) + ';path=/;max-age=31536000;samesite=Lax';
+        } catch (e) {
+            /* ignore */
+        }
+
+        /* cookie 写不进去时交给服务端按 IP/UA 识别，避免每次都用新身份 */
+        if (readCookie('sleek_client') !== id) {
             return '';
         }
+
+        return id;
     }
 
     function closePickers() {
@@ -4039,23 +4695,27 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
         var out = '';
 
         breakdown = breakdown || {};
+        mine = LEGACY[mine] || mine || '';
 
-        ORDER.forEach(function (key) {
-            var n = breakdown[key] || 0;
-
-            if (n < 1) {
-                return;
-            }
-
-            out += '<button type="button" class="reaction-chip' + (mine === key ? ' is-mine' : '')
-                + '" data-reaction="' + key + '" title="' + LABELS[key] + '" aria-label="' + LABELS[key] + '">'
-                + emojiImg(key, 20)
-                + '<span class="reaction-num">' + n + '</span></button>';
+        var keys = ORDER.filter(function (key) {
+            return (breakdown[key] || 0) > 0;
         });
 
-        if (!out) {
-            out = '';
-        }
+        Object.keys(breakdown).forEach(function (key) {
+            if (keys.indexOf(key) === -1 && (breakdown[key] || 0) > 0) {
+                keys.push(key);
+            }
+        });
+
+        keys.forEach(function (key) {
+            var n = breakdown[key] || 0;
+            var label = LABELS[key] || key;
+
+            out += '<button type="button" class="reaction-chip' + (mine === key ? ' is-mine' : '')
+                + '" data-reaction="' + key + '" title="' + label + '" aria-label="' + label + '">'
+                + emojiImg(key, 26)
+                + '<span class="reaction-num">' + n + '</span></button>';
+        });
 
         return out;
     }
@@ -4090,35 +4750,116 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
         });
     }
 
+    function currentState(bar) {
+        var breakdown = {};
+        var total = 0;
+
+        Array.prototype.forEach.call(bar.querySelectorAll('.reaction-chip[data-reaction]'), function (chip) {
+            var key = chip.getAttribute('data-reaction') || '';
+            var n = parseInt((chip.querySelector('.reaction-num') || {}).textContent || '0', 10) || 0;
+
+            if (!key || n < 1) {
+                return;
+            }
+
+            breakdown[key] = (breakdown[key] || 0) + n;
+            total += n;
+        });
+
+        var cid = bar.getAttribute('data-reaction-cid');
+        var counter = cid
+            ? document.querySelector('[data-like-cid="' + cid + '"] .like-count')
+            : null;
+
+        if (counter) {
+            var countText = String(counter.textContent || '').trim();
+
+            if (/^\d+$/.test(countText)) {
+                total = parseInt(countText, 10);
+            }
+        }
+
+        return {
+            count: total,
+            mine: bar.getAttribute('data-reaction-mine') || '',
+            breakdown: breakdown
+        };
+    }
+
+    function optimisticState(state, key) {
+        var mine = state.mine || '';
+        var like = mine !== key;
+        var breakdown = {};
+
+        Object.keys(state.breakdown || {}).forEach(function (name) {
+            breakdown[name] = state.breakdown[name];
+        });
+
+        if (!like) {
+            breakdown[key] = Math.max(0, (breakdown[key] || 0) - 1);
+            if (!breakdown[key]) {
+                delete breakdown[key];
+            }
+        } else {
+            if (mine && mine !== key) {
+                breakdown[mine] = Math.max(0, (breakdown[mine] || 0) - 1);
+                if (!breakdown[mine]) {
+                    delete breakdown[mine];
+                }
+            }
+            breakdown[key] = (breakdown[key] || 0) + 1;
+        }
+
+        return {
+            count: Math.max(0, (state.count || 0) + (like ? (mine ? 0 : 1) : -1)),
+            mine: like ? key : '',
+            breakdown: breakdown
+        };
+    }
+
     function vote(bar, key) {
         var cid = bar.getAttribute('data-reaction-cid');
         var url = bar.getAttribute('data-reaction-url');
 
-        if (!cid || !url) {
+        if (!cid || !url || !key) {
             return;
         }
 
-        var mine = bar.getAttribute('data-reaction-mine') || '';
+        /* 一次只允许一个请求在途，避免连点把同一个人算成两票 */
+        if (bar.classList.contains('is-busy')) {
+            return;
+        }
+
+        var previous = currentState(bar);
+        var mine = previous.mine;
+        var action = mine === key ? 'unlike' : 'like';
         var client = clientId();
         var full = url + (url.indexOf('?') === -1 ? '?' : '&')
-            + 'action=' + (mine === key ? 'unlike' : 'like')
+            + 'action=' + action
             + '&reaction=' + encodeURIComponent(key)
             + (client ? '&client=' + encodeURIComponent(client) : '');
 
         bar.classList.add('is-busy');
+        /* 先乐观更新界面，点按即时有反馈；服务端返回后再校准 */
+        render(bar, optimisticState(previous, key));
 
         fetch(full, {
             credentials: 'same-origin',
             cache: 'no-store',
             headers: { Accept: 'application/json' }
         }).then(function (response) {
+            if (!response.ok) {
+                throw new Error('Reaction failed');
+            }
             return response.json();
         }).then(function (data) {
             if (data && data.ok) {
                 render(bar, data);
+            } else {
+                render(bar, previous);
             }
         }).catch(function () {
-            /* ignore */
+            render(bar, previous);
         }).then(function () {
             bar.classList.remove('is-busy');
         });
@@ -4175,6 +4916,8 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
         if (!form) { return; }
         panel.dataset.parent = btn.getAttribute('data-reply-to') || '0';
         panel.dataset.replyName = btn.getAttribute('data-reply-name') || '';
+        panel.dataset.replyUrl = btn.getAttribute('data-reply-url') || '';
+        panel.dataset.replyTag = btn.getAttribute('data-reply-tag') || '';
         form.classList.add('is-visible');
         form.classList.add('is-active');
         var hint = form.querySelector('.reply-hint');
@@ -4185,10 +4928,11 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
         }
         var ta = form.querySelector('textarea[name="text"], input[name="text"]');
         if (ta) {
-            try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
-        }
-        if (form.getBoundingClientRect().top < 0) {
-            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (window.sleekFocusHomeField) {
+                window.sleekFocusHomeField(ta, form);
+            } else {
+                try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+            }
         }
     }
 
@@ -4196,6 +4940,8 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
         var form = panel.querySelector('.home-comment-form');
         panel.dataset.parent = '0';
         panel.dataset.replyName = '';
+        panel.dataset.replyUrl = '';
+        panel.dataset.replyTag = '';
         var hint = panel.querySelector('.reply-hint');
         if (hint) { hint.hidden = true; }
         if (form) {
@@ -4224,4 +4970,147 @@ $all('.hero-avatar img, .shuo-avatar img, .drawer-brand img').forEach(function (
             return;
         }
     }, true);
+})();
+/* bilibili card facade: click to mount the official player */
+(function () {
+    function init() {
+        var cards = document.querySelectorAll('.bili-card[data-bili-src]:not([data-bili-engine="dash"])');
+        Array.prototype.forEach.call(cards, function (card) {
+            if (card.getAttribute('data-bili-ready')) { return; }
+            card.setAttribute('data-bili-ready', '1');
+            var cover = card.getAttribute('data-bili-cover');
+            if (cover) { card.style.backgroundImage = 'url("' + cover + '")'; }
+            card.addEventListener('click', function () {
+                if (card.classList.contains('is-playing')) { return; }
+                var iframe = document.createElement('iframe');
+                iframe.className = 'bili-card-frame';
+                iframe.setAttribute('src', card.getAttribute('data-bili-src') || '');
+                iframe.setAttribute('allowfullscreen', 'true');
+                iframe.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+                iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+                card.innerHTML = '';
+                card.classList.add('is-playing');
+                card.appendChild(iframe);
+            });
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+    document.addEventListener('pjax:end', init);
+})();
+
+/* __biliDelegated: capture-phase fallback so card clicks always mount the player */
+(function(){document.addEventListener('click',function(e){if(!e.target||!e.target.closest)return;var c=e.target.closest('.bili-card[data-bili-src]');if(!c)return;if(c.getAttribute('data-bili-engine')==='dash')return;if(c.classList.contains('is-playing'))return;var src=c.getAttribute('data-bili-src');if(!src)return;e.preventDefault();var f=document.createElement('iframe');f.className='bili-card-frame';f.src=src;f.setAttribute('allow','autoplay; fullscreen; picture-in-picture');f.setAttribute('allowfullscreen','');f.setAttribute('frameborder','0');f.setAttribute('scrolling','no');c.classList.add('is-playing');c.innerHTML='';c.appendChild(f);},true);})();
+
+/* comment author external link confirmation */
+(function () {
+    if (window.sleekSiteJumpReady) { return; }
+    window.sleekSiteJumpReady = true;
+
+    var modal = null;
+    var pendingUrl = '';
+
+    function hostFromUrl(url) {
+        try {
+            return new URL(url, window.location.href).hostname.replace(/^www\./i, '');
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function ensureModal() {
+        if (modal) { return modal; }
+        modal = document.createElement('div');
+        modal.className = 'site-jump-modal';
+        modal.hidden = true;
+        modal.innerHTML = ''
+            + '<div class="site-jump-backdrop" data-site-jump-close></div>'
+            + '<section class="site-jump-dialog" role="dialog" aria-modal="true" aria-labelledby="site-jump-title" tabindex="-1">'
+            + '<span class="site-jump-icon" aria-hidden="true">'
+            + '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>'
+            + '</span>'
+            + '<h2 class="site-jump-title" id="site-jump-title">即将离开本站</h2>'
+            + '<p class="site-jump-desc">将前往 <strong class="site-jump-host"></strong></p>'
+            + '<p class="site-jump-note">该链接由评论者填写的个人网站提供，请注意甄别内容。</p>'
+            + '<div class="site-jump-actions">'
+            + '<button type="button" class="site-jump-cancel" data-site-jump-close>取消</button>'
+            + '<button type="button" class="site-jump-confirm">继续访问</button>'
+            + '</div>'
+            + '</section>';
+        document.body.appendChild(modal);
+
+        modal.addEventListener('click', function (event) {
+            if (event.target.closest('[data-site-jump-close]')) {
+                event.preventDefault();
+                closeModal();
+                return;
+            }
+            if (event.target.closest('.site-jump-confirm')) {
+                event.preventDefault();
+                var url = pendingUrl;
+                closeModal();
+                if (!url) { return; }
+                var a = document.createElement('a');
+                a.href = url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                document.body.appendChild(a);
+                a.click();
+                if (a.parentNode) { a.parentNode.removeChild(a); }
+            }
+        });
+        return modal;
+    }
+
+    function openModal(url, host) {
+        pendingUrl = url;
+        var box = ensureModal();
+        var hostNode = box.querySelector('.site-jump-host');
+        if (hostNode) {
+            hostNode.textContent = host || hostFromUrl(url) || url;
+        }
+        box.hidden = false;
+        document.documentElement.classList.add('site-jump-open');
+        var cancel = box.querySelector('.site-jump-cancel');
+        if (cancel) {
+            window.setTimeout(function () { cancel.focus(); }, 30);
+        }
+    }
+
+    function closeModal() {
+        if (!modal) { return; }
+        modal.hidden = true;
+        pendingUrl = '';
+        document.documentElement.classList.remove('site-jump-open');
+        if (!modal.hidden) { return; }
+        var focusBack = modal._lastTrigger;
+        if (focusBack && focusBack.focus) {
+            try { focusBack.focus(); } catch (e) {}
+        }
+        modal._lastTrigger = null;
+    }
+
+    document.addEventListener('click', function (event) {
+        var target = event.target;
+        if (!target || !target.closest) { return; }
+        var link = target.closest('a.comment-site-link[data-site-jump]');
+        if (!link) { return; }
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+        var href = link.getAttribute('href') || '';
+        if (!/^https?:\/\//i.test(href)) { return; }
+        event.preventDefault();
+        var box = ensureModal();
+        box._lastTrigger = link;
+        openModal(href, link.getAttribute('data-site-host') || '');
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && modal && !modal.hidden) {
+            event.preventDefault();
+            closeModal();
+        }
+    });
 })();

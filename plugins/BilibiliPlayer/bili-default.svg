@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b2230"/>
+      <stop offset="1" stop-color="#0b0e13"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="270" fill="url(#g)"/>
+  <circle cx="400" cy="40" r="120" fill="#00a1d6" opacity="0.10"/>
+  <circle cx="80" cy="250" r="140" fill="#fb7299" opacity="0.09"/>
+  <g fill="none" stroke="#00a1d6" stroke-width="6" stroke-linejoin="round" opacity="0.55">
+    <rect x="196" y="86" width="88" height="62" rx="14"/>
+  </g>
+  <g fill="#00a1d6" opacity="0.85">
+    <rect x="196" y="76" width="30" height="8" rx="4" transform="rotate(-18 196 76)"/>
+    <rect x="254" y="76" width="30" height="8" rx="4" transform="rotate(18 284 76)"/>
+  </g>
+  <path d="M232 106 L232 128 L252 117 Z" fill="#fff" opacity="0.92"/>
+  <text x="240" y="188" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="17" fill="#ffffff" opacity="0.85">哔哩哔哩 · 点击播放</text>
+</svg>

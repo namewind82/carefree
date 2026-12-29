@@ -52,7 +52,16 @@
             ? grid.querySelector('[data-status-icon="' + String(icon).replace(/"/g, '') + '"] .status-option-icon')
             : null;
 
-        return source ? source.innerHTML : '';
+        if (!source) {
+            return '';
+        }
+
+        var clone = source.cloneNode(true);
+        Array.prototype.forEach.call(clone.querySelectorAll('canvas'), function (canvas) {
+            canvas.remove();
+        });
+
+        return clone.innerHTML;
     }
 
     function fallbackIcon(icon) {
@@ -60,7 +69,7 @@
             return iconHtml('smile');
         }
 
-        return iconHtml(icon || 'leaf');
+        return iconHtml(icon || 'leaf') || iconHtml('leaf');
     }
 
     function moodLabel(key) {
@@ -470,19 +479,22 @@
         setBaseFromCurrent();
 
         window.requestAnimationFrame(function () {
-            measureRail();
+            if (hasAvatar) {
+                measureRail();
 
-            if (setWidth) {
-                moodRail.scrollLeft = setWidth;
+                if (setWidth) {
+                    moodRail.scrollLeft = setWidth;
+                }
+
+                centreOn(baseMood, false);
             }
 
-            centreOn(baseMood, false);
-
-            if (hasAvatar) {
+            if (window.CarefreeAvatar) {
+                CarefreeAvatar.attachAll(modal);
                 CarefreeAvatar.refresh();
             }
 
-            var focusTarget = hasAvatar ? moodRail : input;
+            var focusTarget = hasAvatar ? moodRail : modal.querySelector('.status-option');
 
             if (focusTarget) {
                 setTimeout(function () {

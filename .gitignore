@@ -16,3 +16,8 @@ node_modules/
 
 # local overrides
 config.local.php
+# plugin runtime config / cache
+plugins/DouyinPlayer/settings.php
+plugins/*/cache/
+plugins/*/*.log
+*.bak-*

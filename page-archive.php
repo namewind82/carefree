@@ -60,7 +60,7 @@ $sleekHeatmap = sleek_heatmap_data();
 <?php if (!empty($sleekYears)): ?>
     <section class="about-v2 archive-heat">
     <section class="about-card about-heat-card">
-        <header class="about-heat-head"><meta charset="utf-8">
+        <header class="about-heat-head">
             <div>
                 <span class="about-kicker"><?php _e('ACTIVITY'); ?></span>
                 <h2><?php _e('热力打卡'); ?></h2>
@@ -151,7 +151,7 @@ $sleekHeatmap = sleek_heatmap_data();
                                     <strong><?php echo date('d', $sleekTimestamp); ?></strong>
                                 </time>
                                 <span class="archive-dot" aria-hidden="true"></span>
-                                <span class="archive-title"><?php echo htmlspecialchars($sleekPost['title'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                <span class="archive-title"><?php echo htmlspecialchars(sleek_normalize_live_title((string) $sleekPost['title']), ENT_QUOTES, 'UTF-8'); ?></span>
                                 <span class="archive-arrow"><?php sleek_icon('arrow-right'); ?></span>
                             </a>
                         </li>

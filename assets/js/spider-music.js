@@ -514,13 +514,12 @@
             return;
         }
 
-        if (dock.hidden) {
-            // Show the compact player directly; do not auto-open the full list.
-            /* keep closed: card play must not expand the dock */;
+        // 卡片内点播放后，左上角播放器必须留在页面上。
+        dock.hidden = false;
+        dock.classList.add('is-expanded');
 
-            if (reopen) {
-
-            }
+        if (reopen) {
+            reopen.hidden = true;
         }
     }
 
@@ -534,6 +533,12 @@
 
         if (immediate) {
             immediate.click();
+            return true;
+        }
+
+        var fallback = directDockPlay(track);
+
+        if (fallback) {
             return true;
         }
 
@@ -560,7 +565,10 @@
 
         state.busy = true;
         clearMirror();
-        state.actor.classList.add('is-pulling');
+
+        if (state.actor) {
+            state.actor.classList.add('is-pulling');
+        }
 
         var track = readTrack(root);
         var from = getAnchor();
@@ -576,160 +584,17 @@
             }
         }
 
-        // Start playback while the tap is still "live", then put the dock back
-        // the way it was so the reveal animation below still plays. Waiting
-        // for the animation first left mobile browsers with a dead tap.
-        var earlyDock = dockRoot();
-        var earlyWasHidden = earlyDock ? earlyDock.hidden : false;
-        var earlyReopen = reopenButton();
-        var earlyReopenHidden = earlyReopen ? earlyReopen.hidden : false;
+        // 立刻在用户手势内开始播放，避免移动端判定为“非用户触发”。
         var earlyPlay = playTrack(track);
 
-        if (earlyDock && earlyWasHidden) {
-            earlyDock.hidden = true;
-        }
-
-        if (earlyReopen) {
-            earlyReopen.hidden = earlyReopenHidden;
-        }
+        // 卡片内点播放：不再走“蜘蛛信使”搬运动画，只负责把播放器显示出来。
+        openDock();
 
         try {
-            if (!from) {
-                openDock();
-                await earlyPlay;
-                return;
-            }
-
-            setActor(from.x, from.y, 0);
-            state.actor.classList.add('is-ready');
-
-            if (reducedMotion()) {
-                openDock();
-                await earlyPlay;
-                return;
-            }
-
-            var target = coverRect(root);
-
-            if (!target) {
-                openDock();
-                await earlyPlay;
-                return;
-            }
-
-            var actor = actorSize();
-            var targetCenter = {
-                x: target.left + target.width / 2,
-                y: target.top + target.height / 2
-            };
-            var origin = {
-                x: from.x + actor.w / 2,
-                y: from.y + actor.h * 0.62
-            };
-
-            drawThread(origin, targetCenter, 460);
-            await sleep(420);
-
-            if (state.web) {
-                setWeb(targetCenter.x, targetCenter.y, 0.35, 0);
-                state.web.classList.add('is-visible');
-                window.requestAnimationFrame(function () {
-                    setWeb(targetCenter.x, targetCenter.y, 1.02, 280);
-                });
-            }
-
-            await sleep(170);
-
-            if (state.cargo && state.cargoImage) {
-                state.cargo.classList.toggle('is-fallback', !track.cover);
-
-                if (track.cover) {
-                    state.cargoImage.src = track.cover;
-                }
-
-                state.cargo.style.transition = 'none';
-                setCargo(target.left + (target.width - 46) / 2, target.top + (target.height - 46) / 2, 0);
-                state.cargo.classList.add('is-visible');
-            }
-
-            await sleep(130);
-            openDock();
-            await sleep(200);
-
-            var destination = getAnchor() || from;
-
-            if (destination.x !== from.x || destination.y !== from.y) {
-                setActor(destination.x, destination.y, 240);
-                await sleep(180);
-            }
-
-            var dockCover = dockRoot() ? rectOf(dockRoot().querySelector('.sm-dock-cover')) : null;
-            var cargoTarget = dockCover
-                ? {
-                    x: dockCover.left + (dockCover.width - 46) / 2,
-                    y: dockCover.top + (dockCover.height - 46) / 2
-                }
-                : {
-                    x: destination.x + 8,
-                    y: destination.y + 14
-                };
-
-            if (state.cargo) {
-                setCargo(cargoTarget.x, cargoTarget.y, 660);
-            }
-
-            var startedAt = performance.now();
-
-            function followCargo() {
-                if (!state.actor || !state.cargo) {
-                    return;
-                }
-
-                var actorRect = state.actor.getBoundingClientRect();
-                var cargoRect = state.cargo.getBoundingClientRect();
-
-                var cargoCenterX = cargoRect.left + cargoRect.width / 2;
-                var cargoCenterY = cargoRect.top + cargoRect.height / 2;
-
-                updateThread(
-                    {
-                        x: actorRect.left + actorRect.width / 2,
-                        y: actorRect.top + actorRect.height * 0.62
-                    },
-                    {
-                        x: cargoCenterX,
-                        y: cargoCenterY
-                    }
-                );
-
-                if (state.web && state.web.classList.contains('is-visible')) {
-                    setWeb(cargoCenterX, cargoCenterY, 0.82, 0);
-                }
-
-                if (performance.now() - startedAt < 660) {
-                    window.requestAnimationFrame(followCargo);
-                }
-            }
-
-            window.requestAnimationFrame(followCargo);
-            await sleep(690);
-            hideThread();
-
-            if (state.cargo) {
-                state.cargo.classList.remove('is-visible');
-            }
-
-            if (state.web) {
-                state.web.classList.remove('is-visible');
-            }
-
-            await sleep(90);
+            await earlyPlay;
 
             var dockNode = dockRoot();
             var dockAudio = dockNode ? dockNode.querySelector('audio[data-sm-audio]') : null;
-
-            await earlyPlay;
-            await sleep(160);
 
             if (!dockAudio || dockAudio.paused) {
                 await playTrack(track);
@@ -742,7 +607,7 @@
                 bindMirror();
                 syncMirror();
             } else if (media) {
-                // If the dock is blocked, keep the page player usable.
+                // 播放器被拦截时，退回页面内的播放按钮。
                 var localPlayback = media.play();
 
                 if (localPlayback && typeof localPlayback.catch === 'function') {
@@ -752,8 +617,6 @@
                 }
             }
         } catch (e) {
-            openDock();
-
             var retryDock = dockRoot();
             var retryAudio = retryDock ? retryDock.querySelector('audio[data-sm-audio]') : null;
 
@@ -761,13 +624,10 @@
                 await playTrack(track);
             }
         } finally {
-            state.actor.classList.remove('is-pulling');
-
-            if (state.web) {
-                state.web.classList.remove('is-visible');
+            if (state.actor) {
+                state.actor.classList.remove('is-pulling');
             }
 
-            placeAtDock(true);
             state.busy = false;
         }
     }
@@ -865,10 +725,7 @@
             return;
         }
 
-        state.actor = buildActor();
-        buildThread();
-        buildCargo();
-        buildWeb();
+        // 已停用“蜘蛛信使”动效：不再创建信使 / 包裹 / 蛛网 / 蛛丝元素。
         state.ready = true;
 
         document.addEventListener('click', onDocumentClick, true);
@@ -1053,7 +910,9 @@
         if (!d) { return; }
 
         var cover = d.querySelector('.sm-dock-cover img');
-        var src = cover ? (cover.getAttribute('src') || '') : '';`r`n        if (r && src) {`r`n            r.classList.remove('has-default');
+        var src = cover ? (cover.getAttribute('src') || '') : '';
+        if (r && src) {
+            r.classList.remove('has-default');
             var img = r.querySelector('img');
             var src = cover.getAttribute('src');
             if (img && img.getAttribute('src') !== src) {
@@ -1079,88 +938,30 @@
 
 
 
-/* dock visibility: allow user-opened, block auto-open, no flash */
+/* dock 可见性：默认保持收起（只留圆形碟片），只有用户主动点播放时才展开 */
 (function () {
-    var userOpened = false;
+    var PLAY_SELECTOR = '.sm-play, [data-sm-toggle], .sm-dock-play, .sm-track-main, .sm-track, [data-sm-track]';
 
-    function dockEl() { return document.querySelector('[data-sm-dock]'); }
-    function reopenEl() { return document.querySelector('[data-sm-reopen]'); }
-
-    document.addEventListener('click', function (ev) {
-        var t = ev.target;
-        if (!t || !t.closest) { return; }
-        if (t.closest('[data-sm-reopen], .sleek-music-reopen')) {
-            userOpened = true;
-            return;
-        }
-        if (t.closest('[data-sm-close], .sm-dock-close, [data-sm-dock] .sm-close')) {
-            userOpened = false;
-        }
-    }, true);
-
-    function trap(d) {
-        if (!d || d.__shpTrap) { return; }
-        d.__shpTrap = true;
-        var proto = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
-        try {
-            Object.defineProperty(d, 'hidden', {
-                configurable: true,
-                get: function () { return proto.get.call(this); },
-                set: function (v) {
-                    if (v === false && !userOpened) {
-                        proto.set.call(this, true);
-                        var r = reopenEl();
-                        if (r) { r.hidden = false; }
-                        return;
-                    }
-                    proto.set.call(this, v);
-                }
-            });
-        } catch (e) { /* ignore */ }
-    }
-
-    function watch() {
-        var d = dockEl();
-        if (!d) { return; }
-        trap(d);
-        if (!d.hidden && !userOpened) {
-            d.hidden = true;
-            var r = reopenEl();
-            if (r) { r.hidden = false; }
-        }
-    }
-
-    window.setInterval(watch, 400);
-
-    var mo = new MutationObserver(function () {
-        var d = dockEl();
-        if (!d) { return; }
-        trap(d);
-        if (!d.hidden && !userOpened) {
-            d.hidden = true;
-            var r = reopenEl();
-            if (r) { r.hidden = false; }
-        }
-    });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['hidden'], subtree: true });
-})();
-
-/* disc click: open the dock only, never start playback */
-(function () {
-    document.addEventListener('click', function (ev) {
-        var t = ev.target;
-        if (!t || !t.closest) { return; }
-        var disc = t.closest('[data-sm-reopen], .sleek-music-reopen');
-        if (!disc) { return; }
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-
+    function openDock() {
         var d = document.querySelector('[data-sm-dock]');
-        if (!d) { return; }
-        d.hidden = false;
-        disc.hidden = true;
 
-        var audio = d.querySelector('audio[data-sm-audio]');
-        if (audio && !audio.paused) { /* keep current state */ }
+        if (!d) { return; }
+
+        if (d.hasAttribute('hidden')) { d.removeAttribute('hidden'); }
+
+        if (!d.classList.contains('is-expanded')) { d.classList.add('is-expanded'); }
+
+        var r = document.querySelector('[data-sm-reopen]');
+
+        if (r && !r.hidden) { r.hidden = true; }
+    }
+
+    document.addEventListener('click', function (ev) {
+        var t = ev.target;
+
+        if (!t || !t.closest || !t.closest(PLAY_SELECTOR)) { return; }
+
+        window.setTimeout(openDock, 0);
+        window.setTimeout(openDock, 350);
     }, true);
 })();

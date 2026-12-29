@@ -1,0 +1,316 @@
+/* Carefree 主题后台设置页 · 分组卡片式界面 */
+form.cf-settings {
+  max-width: 980px;
+  margin: 0 auto;
+  color: #242422;
+}
+form.cf-settings * { box-sizing: border-box; }
+
+form.cf-settings .cf-admin-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  margin: 0 0 18px;
+  background: linear-gradient(135deg, #fbfbf9 0%, #f4f3ef 100%);
+  border: 1px solid #e6e5e0;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -28px rgba(24,24,24,.45);
+}
+form.cf-settings .cf-admin-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #fff;
+  border: 1px solid #e2e1dc;
+  color: #a33328;
+  font: 700 22px/1 "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  box-shadow: 0 6px 16px -12px rgba(24,24,24,.35);
+}
+form.cf-settings .cf-admin-head h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: #1f1f1d;
+}
+form.cf-settings .cf-admin-head p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #83827c;
+}
+
+form.cf-settings .cf-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0 0 20px;
+}
+form.cf-settings .cf-group {
+  background: #fff;
+  border: 1px solid #e6e5e1;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px -26px rgba(24,24,24,.4);
+}
+form.cf-settings .cf-group-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 20px 14px;
+  border-bottom: 1px solid #f1f0ec;
+  background: linear-gradient(180deg, #fbfbf9 0%, #fff 100%);
+}
+form.cf-settings .cf-group-index {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #f1f0ec;
+  color: #8b8a83;
+  font: 700 11px/1 -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", sans-serif;
+  letter-spacing: .06em;
+}
+form.cf-settings .cf-group-head h2 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #242422;
+}
+form.cf-settings .cf-group-head p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #92918b;
+}
+
+form.cf-settings .cf-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  padding: 16px 20px 20px;
+}
+form.cf-settings .cf-fields > .typecho-option {
+  list-style: none;
+  margin: 0 !important;
+  padding: 13px 14px 14px !important;
+  border: 1px solid #ecebe7;
+  border-radius: 10px;
+  background: #fdfdfc;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+form.cf-settings .cf-fields > .typecho-option.cf-wide {
+  grid-column: 1 / -1;
+}
+form.cf-settings .cf-fields > .typecho-option > li {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 0;
+  background: transparent;
+}
+form.cf-settings .cf-fields > .typecho-option > li > * { margin: 0; }
+
+form.cf-settings .typecho-label {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #2c2c29;
+  letter-spacing: .01em;
+}
+form.cf-settings .typecho-option input[type="text"],
+form.cf-settings .typecho-option input[type="url"],
+form.cf-settings .typecho-option select,
+form.cf-settings .typecho-option textarea {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 11px;
+  height: 36px;
+  border: 1px solid #dcdbd6;
+  border-radius: 8px;
+  background: #fff;
+  color: #242422;
+  font-size: 12.5px;
+  line-height: 34px;
+  box-shadow: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+form.cf-settings .typecho-option input[type="text"]:focus,
+form.cf-settings .typecho-option input[type="url"]:focus,
+form.cf-settings .typecho-option select:focus,
+form.cf-settings .typecho-option textarea:focus {
+  outline: none;
+  border-color: rgba(163,51,40,.55);
+  box-shadow: 0 0 0 3px rgba(163,51,40,.1);
+}
+form.cf-settings .typecho-option textarea {
+  height: auto;
+  min-height: 126px;
+  padding: 10px 11px;
+  line-height: 1.65;
+  resize: vertical;
+}
+form.cf-settings .typecho-option .description {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1.65;
+  color: #92918b;
+}
+form.cf-settings .typecho-option input[type="radio"] {
+  accent-color: #a33328;
+  margin-right: 5px;
+}
+form.cf-settings .typecho-option .multi {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+form.cf-settings .typecho-option .multi > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 !important;
+  font-size: 12.5px;
+  color: #3a3a37;
+}
+form.cf-settings .typecho-option .multi label { margin: 0; font-weight: 500; }
+
+/* 导航位置切换卡片 */
+form.cf-settings .cf-hidden-select { display: none !important; }
+form.cf-settings .cf-layout-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 2px;
+}
+form.cf-settings .cf-layout-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border: 1px solid #e2e1dc;
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+form.cf-settings .cf-layout-card:hover { border-color: #c9c8c1; }
+form.cf-settings .cf-layout-card.is-active {
+  border-color: rgba(163,51,40,.55);
+  background: #fdf9f8;
+  box-shadow: 0 0 0 3px rgba(163,51,40,.08);
+}
+form.cf-settings .cf-layout-card strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #242422;
+  margin-bottom: 2px;
+}
+form.cf-settings .cf-layout-card small {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #8f8e88;
+}
+form.cf-settings .cf-wire {
+  position: relative;
+  width: 72px;
+  height: 50px;
+  flex: none;
+  border-radius: 7px;
+  border: 1px solid #dddcd7;
+  background: #f6f5f2;
+  overflow: hidden;
+}
+form.cf-settings .cf-wire-top::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; right: 0;
+  height: 11px;
+  background: #d9d8d3;
+}
+form.cf-settings .cf-wire-top::after {
+  content: "";
+  position: absolute;
+  left: 10px; right: 10px; top: 18px;
+  height: 22px;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid #e6e5e0;
+  box-shadow: inset 0 5px 0 #ecebe7;
+}
+form.cf-settings .cf-wire-side::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 17px;
+  background: #d9d8d3;
+}
+form.cf-settings .cf-wire-side::after {
+  content: "";
+  position: absolute;
+  left: 24px; right: 8px; top: 8px; bottom: 8px;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid #e6e5e0;
+  box-shadow: inset 0 6px 0 #ecebe7;
+}
+
+/* 保存按钮区 */
+form.cf-settings .submit {
+  margin: 4px 0 0 !important;
+  padding: 0 0 8px !important;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+form.cf-settings button[type="submit"],
+form.cf-settings .btn.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 9px;
+  background: #242422 !important;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  cursor: pointer;
+  box-shadow: 0 8px 18px -12px rgba(24,24,24,.6);
+  transition: background .18s ease, transform .18s ease;
+}
+form.cf-settings button[type="submit"]:hover,
+form.cf-settings .btn.primary:hover { background: #3a3a37 !important; }
+form.cf-settings button[type="submit"]:active { transform: scale(.98); }
+form.cf-settings .cf-save-hint {
+  font-size: 11.5px;
+  color: #969590;
+}
+
+@media (max-width: 760px) {
+  form.cf-settings .cf-fields { grid-template-columns: 1fr; }
+  form.cf-settings .cf-layout-picker { grid-template-columns: 1fr; }
+}

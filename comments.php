@@ -15,7 +15,7 @@ if (!function_exists('threadedComments')) {
             <div class="comment-avatar"><?php sleek_gravatar($comments, 38); ?></div>
             <div class="comment-main">
                 <div class="comment-head">
-                    <span class="comment-name"><?php $comments->author(); ?></span>
+                    <span class="comment-name"><?php echo sleek_comment_author_link((string) $comments->author, (string) $comments->url, 'comment-name-text'); ?></span>
                     <?php if ($comments->authorId && $comments->authorId == $comments->ownerId): ?>
                         <span class="badge-owner"><?php _e('博主'); ?></span>
                     <?php endif; ?>
@@ -24,7 +24,12 @@ if (!function_exists('threadedComments')) {
                     <?php endif; ?>
                     <time class="comment-time" datetime="<?php $comments->date('c'); ?>"><?php $comments->date('Y-m-d H:i'); ?></time>
                 </div>
-                <div class="comment-text"><?php $comments->content(); ?></div>
+                <div class="comment-text"><?php
+                    ob_start();
+                    $comments->content();
+                    $sleekCommentContent = ob_get_clean();
+                    echo sleek_render_comment_emoji_html($sleekCommentContent);
+                ?></div>
                 <div class="comment-actions"><?php $comments->reply(_t('回复')); ?></div>
                 <?php if ($comments->children): ?>
                     <ol class="comment-children"><?php $comments->threadedComments(); ?></ol>
@@ -94,24 +99,8 @@ if (!function_exists('threadedComments')) {
                     <span class="submit-label"><?php _e('发送'); ?></span><?php sleek_icon('send'); ?>
                 </button>
                 </div>
-                <div class="emoji-panel" id="emoji-panel" hidden>
-                    <?php
-                    $sleekEmojis = array(
-                        '😀', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂',
-                        '🙃', '😉', '😌', '😍', '🥰', '😘', '😋', '😛', '🤪', '😜',
-                        '🤨', '🧐', '🤓', '😎', '🥳', '😏', '😒', '😞', '😔', '😟',
-                        '😕', '🙁', '😣', '😖', '😫', '😩', '🥺', '😢', '😭', '😤',
-                        '😠', '😡', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '🤗',
-                        '🤔', '🤭', '🤫', '🤥', '😶', '😐', '😑', '😬', '🙄', '😯',
-                        '😴', '🤤', '😪', '😵', '🤐', '🥴', '🤢', '🤮', '🤧', '😷',
-                        '🤒', '🤕', '👍', '👎', '👏', '🙌', '🙏', '🤝', '💪', '✌️',
-                        '🤞', '👌', '👋', '🫡', '🎉', '🔥', '✨', '💡', '❤️', '💔',
-                        '🌹', '🍀', '🌈', '☕', '🍉', '🎵', '📷', '🚀', '🌙', '⭐',
-                    );
-                    foreach ($sleekEmojis as $sleekEmoji) {
-                        echo '<button type="button" class="emoji-item" data-emoji="' . $sleekEmoji . '">' . $sleekEmoji . '</button>';
-                    }
-                    ?>
+                <div class="emoji-panel comment-emoji-panel" id="emoji-panel" hidden>
+                    <?php echo sleek_comment_emoji_panel_html(); ?>
                 </div>
             </div>
         </form>

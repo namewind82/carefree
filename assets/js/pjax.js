@@ -7,10 +7,14 @@
 
     var root = document.documentElement;
     var main = document.getElementById('main');
-    var controller = null;
+    var currentRequest = null;
     var loading = false;
+    var loadingUrl = '';
+    var loadSeq = 0;
     var pjaxMode = false;
     var lastPath = window.location.pathname + window.location.search;
+    var PREFETCH_TTL = 10000;
+    var prefetchCache = {};
 
     if (!main) {
         return;
@@ -58,6 +62,136 @@
         return true;
     }
 
+    function requestHtml(url, timeoutMs) {
+        var controller = window.AbortController ? new AbortController() : null;
+        var timedOut = false;
+        var timer = window.setTimeout(function () {
+            timedOut = true;
+
+            if (controller) {
+                controller.abort();
+            }
+        }, timeoutMs || 9000);
+
+        var promise = fetch(url, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: {
+                'X-Requested-With': 'SleekPjax'
+            },
+            signal: controller ? controller.signal : undefined
+        }).then(function (response) {
+            if (!response.ok) {
+                var err = new Error('http ' + response.status);
+                err.timedOut = timedOut;
+                throw err;
+            }
+
+            return response.text();
+        }).then(function (text) {
+            window.clearTimeout(timer);
+            return text;
+        }, function (error) {
+            window.clearTimeout(timer);
+            if (error) {
+                error.timedOut = timedOut || !!error.timedOut;
+            }
+            throw error;
+        });
+
+        return {
+            promise: promise,
+            abort: function () {
+                window.clearTimeout(timer);
+
+                if (controller) {
+                    controller.abort();
+                }
+            }
+        };
+    }
+
+    function prunePrefetch() {
+        var now = Date.now();
+        var keys = Object.keys(prefetchCache);
+
+        keys.forEach(function (key) {
+            var item = prefetchCache[key];
+
+            if (!item || now - item.at > PREFETCH_TTL * 2) {
+                if (item && item.abort) {
+                    item.abort();
+                }
+                delete prefetchCache[key];
+            }
+        });
+
+        keys = Object.keys(prefetchCache);
+
+        if (keys.length > 6) {
+            keys.sort(function (a, b) {
+                return (prefetchCache[a] ? prefetchCache[a].at : 0) - (prefetchCache[b] ? prefetchCache[b].at : 0);
+            });
+
+            while (keys.length > 6) {
+                var oldKey = keys.shift();
+                var oldItem = prefetchCache[oldKey];
+
+                if (oldItem && oldItem.abort) {
+                    oldItem.abort();
+                }
+                delete prefetchCache[oldKey];
+            }
+        }
+    }
+
+    function prefetch(url) {
+        var now = Date.now();
+        var cached = prefetchCache[url];
+
+        if (cached && now - cached.at < PREFETCH_TTL) {
+            return cached;
+        }
+
+        if (cached && cached.abort) {
+            cached.abort();
+        }
+
+        var request = requestHtml(url, 12000);
+        var entry = {
+            at: now,
+            abort: request.abort,
+            promise: request.promise.then(function (html) {
+                entry.at = Date.now();
+                return html;
+            }, function (error) {
+                if (prefetchCache[url] === entry) {
+                    delete prefetchCache[url];
+                }
+                throw error;
+            })
+        };
+
+        prefetchCache[url] = entry;
+        prunePrefetch();
+
+        return entry;
+    }
+
+    function prefetchLink(event) {
+        if (!musicPlaying()) {
+            return;
+        }
+
+        var link = event.target && event.target.closest ? event.target.closest('a') : null;
+
+        if (!link || !isEligible(link)) {
+            return;
+        }
+
+        prefetch(link.href);
+    }
+
     function syncNav(nextDoc) {
         var nextCurrent = nextDoc.querySelector('.hero-nav .nav-link.current');
         var nextHref = nextCurrent ? nextCurrent.getAttribute('href') : '';
@@ -85,6 +219,27 @@
             } else {
                 link.removeAttribute('aria-current');
             }
+        });
+    }
+
+    function syncBody(nextDoc) {
+        if (!nextDoc.body) {
+            return;
+        }
+
+        var runtimeClasses = ['has-mini-player', 'lightbox-open', 'overlay-open', 'status-open', 'mui-scrolling', 'nav-open'];
+        var kept = [];
+
+        Array.prototype.forEach.call(runtimeClasses, function (cls) {
+            if (document.body.classList.contains(cls)) {
+                kept.push(cls);
+            }
+        });
+
+        document.body.className = nextDoc.body.className;
+
+        Array.prototype.forEach.call(kept, function (cls) {
+            document.body.classList.add(cls);
         });
     }
 
@@ -137,6 +292,7 @@
 
         document.title = nextDoc.title;
         syncNav(nextDoc);
+        syncBody(nextDoc);
         runScripts(main);
 
         if (push) {
@@ -152,6 +308,8 @@
 
         root.classList.remove('is-pjaxing');
         loading = false;
+        loadingUrl = '';
+        currentRequest = null;
 
         document.dispatchEvent(new CustomEvent('sleek:pjax', {
             detail: { url: url }
@@ -159,45 +317,54 @@
     }
 
     function load(url, push) {
-        if (loading) {
+        if (loading && loadingUrl === url) {
             return;
         }
 
-        loading = true;
-        root.classList.add('is-pjaxing');
-
-        if (controller) {
-            controller.abort();
+        if (currentRequest && currentRequest.abort) {
+            currentRequest.abort();
         }
 
-        controller = window.AbortController ? new AbortController() : null;
+        var seq = ++loadSeq;
+        loading = true;
+        loadingUrl = url;
+        root.classList.add('is-pjaxing');
 
-        fetch(url, {
-            credentials: 'same-origin',
-            headers: {
-                'X-Requested-With': 'SleekPjax'
-            },
-            signal: controller ? controller.signal : undefined
-        })
-            .then(function (response) {
-                if (!response.ok) {
-                    throw new Error('http ' + response.status);
-                }
+        var cached = prefetchCache[url];
+        var entry = cached && Date.now() - cached.at < PREFETCH_TTL ? cached : prefetch(url);
+        currentRequest = entry;
 
-                return response.text();
-            })
-            .then(function (html) {
-                var nextDoc = new DOMParser().parseFromString(html, 'text/html');
-                replaceMain(nextDoc, url, push);
-            })
-            .catch(function (error) {
-                root.classList.remove('is-pjaxing');
-                loading = false;
+        entry.promise.then(function (html) {
+            if (seq !== loadSeq) {
+                return;
+            }
 
-                if (!error || error.name !== 'AbortError') {
-                    window.location.href = url;
-                }
-            });
+            if (prefetchCache[url] === entry) {
+                delete prefetchCache[url];
+            }
+
+            var nextDoc = new DOMParser().parseFromString(html, 'text/html');
+            replaceMain(nextDoc, url, push);
+        }).catch(function (error) {
+            if (seq !== loadSeq) {
+                return;
+            }
+
+            root.classList.remove('is-pjaxing');
+            loading = false;
+            loadingUrl = '';
+            currentRequest = null;
+
+            if (prefetchCache[url] === entry) {
+                delete prefetchCache[url];
+            }
+
+            if (error && error.name === 'AbortError' && !error.timedOut) {
+                return;
+            }
+
+            window.location.href = url;
+        });
     }
 
     window.addEventListener('click', function (event) {
@@ -206,6 +373,13 @@
         }
 
         var link = event.target.closest('a');
+
+        if (link && (link.hasAttribute('data-comment-toggle')
+            || link.hasAttribute('data-say-comment')
+            || link.hasAttribute('data-reply-preview')
+            || link.closest('.home-comments'))) {
+            return;
+        }
 
         if (link && link.hash && link.pathname === window.location.pathname && link.search === window.location.search) {
             event.preventDefault();
@@ -227,6 +401,10 @@
         document.dispatchEvent(new CustomEvent('sleek:before-pjax'));
         load(link.href, true);
     }, true);
+
+    ['mouseover', 'touchstart', 'focusin'].forEach(function (evt) {
+        window.addEventListener(evt, prefetchLink, { passive: true });
+    });
 
     window.addEventListener('popstate', function () {
         var currentPath = window.location.pathname + window.location.search;

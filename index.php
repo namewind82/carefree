@@ -29,8 +29,7 @@ $this->need('header.php');
         <p><?php _e('去后台写下第一篇随笔吧。'); ?></p>
     </div>
 <?php else: ?>
-    <div class="pager-wrap">
-        <div class="pager" id="pager"><?php $this->pageNav('上一页', '下一页'); ?></div>
+    <div class="pager-wrap" data-next-url="<?php echo htmlspecialchars(sleek_feed_next_url($this), ENT_QUOTES, 'UTF-8'); ?>">
         <div class="load-status" id="load-status" role="status" aria-live="polite" hidden>
             <span class="spinner"></span><?php _e('正在加载…'); ?>
         </div>

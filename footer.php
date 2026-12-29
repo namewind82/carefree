@@ -67,24 +67,49 @@
         <?php sleek_icon('moon', 'icon icon-moon'); ?>
         <?php sleek_icon('sun', 'icon icon-sun'); ?>
     </button>
+    <?php
+    $spCanPublishFloat = false;
+    try {
+        $spFloatUser = \Widget\User::alloc();
+        $spCanPublishFloat = $spFloatUser->hasLogin() && $spFloatUser->pass('administrator', true);
+    } catch (Throwable $e) {
+        $spCanPublishFloat = false;
+    }
+    if ($spCanPublishFloat):
+    ?>
+        <a class="floating-publish" data-sp-publish-open="1" href="<?php echo htmlspecialchars(sleek_publish_url(), ENT_QUOTES, 'UTF-8'); ?>" aria-label="发布动态" title="发布动态">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4.2 8.8A2.3 2.3 0 0 1 6.5 6.5h1.1l1-1.6a1.1 1.1 0 0 1 .9-.5h5a1.1 1.1 0 0 1 .9.5l1 1.6h1.1a2.3 2.3 0 0 1 2.3 2.3v7.4a2.3 2.3 0 0 1-2.3 2.3h-11a2.3 2.3 0 0 1-2.3-2.3Z"/>
+                <path d="M12 9.4v5.2M9.4 12h5.2"/>
+            </svg>
+        </a>
+    <?php endif; ?>
 </div>
 
-<?php if (sleek_option('bgEffect', 'particles') === 'particles'): ?>
-<script>
-window.sleekParticlesConfig = <?php echo json_encode(array(
-    'particleCount' => (int) sleek_option('bgParticlesCount', '240'),
-    'opacity' => ((int) sleek_option('bgParticlesOpacity', '70')) / 100,
-    'connections' => sleek_option('bgParticlesLinks', '1') !== '0',
-    'connectionDistance' => (int) sleek_option('bgParticlesSpread', '130'),
-    'speed' => 0.1
-), JSON_UNESCAPED_UNICODE); ?>;
-</script>
-<script src="<?php echo sleek_theme_url('assets/js/particles.js'); ?>?v=1.0.1" defer></script>
-<?php endif; ?><script src="<?php echo sleek_theme_url('assets/js/avatar.js'); ?>?v=3.3.92"></script>
-<script src="<?php echo sleek_theme_url('assets/js/status.js'); ?>?v=3.3.92"></script>
-<script src="<?php echo sleek_theme_url('assets/js/main.js'); ?>?v=3.4.39"></script>
-<script src="<?php echo sleek_theme_url('assets/js/pjax.js'); ?>?v=3.3.92"></script>
+<?php
+$spAutoOpen = !empty($spPublishAutoOpen);
+require_once __DIR__ . '/publish-modal.php';
+?>
+
+<script src="<?php echo sleek_theme_url('assets/js/avatar.js'); ?>?v=3.5.8"></script>
+<script src="<?php echo sleek_theme_url('assets/js/status.js'); ?>?v=3.5.2"></script>
+<script src="<?php echo sleek_theme_url('assets/js/main.js'); ?>?v=3.4.185"></script>
+<script src="<?php echo sleek_theme_url('assets/js/live-photo.js'); ?>?v=1.0.1"></script>
+<script src="<?php echo sleek_theme_url('assets/js/mini-player.js'); ?>?v=1.4.2"></script>
+<script src="<?php echo sleek_theme_url('assets/js/mobile-video.js'); ?>?v=1.3.2"></script>
+<script src="<?php echo sleek_theme_url('assets/js/mobile-ui.js'); ?>?v=1.0.0"></script>
+<script src="<?php echo sleek_theme_url('assets/js/pjax.js'); ?>?v=3.3.95"></script>
 <?php $this->footer(); ?>
-<script src="<?php echo sleek_theme_url('assets/js/spider-music.js'); ?>?v=3.4.39"></script>
+<script src="<?php echo sleek_theme_url('assets/js/spider-music.js'); ?>?v=3.4.47"></script>
+<?php if (sleek_nav_layout() === 'sidebar'): ?>
+<script>
+window.__carefreeSidebar = <?php echo json_encode(array(
+    'qq' => (string) sleek_option('qqNumber', ''),
+    'github' => (string) sleek_option('githubUrl', ''),
+    'weatherCity' => (string) sleek_option('weatherCity', '遵义'),
+), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+</script>
+<script src="<?php echo sleek_theme_url('assets/js/sidebar-nav.js'); ?>?v=1.0.18"></script>
+<?php endif; ?>
 </body>
 </html>

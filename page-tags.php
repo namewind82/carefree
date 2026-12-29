@@ -66,7 +66,7 @@ $sleekPostTotal = count(sleek_all_posts());
     </div>
 <?php else: ?>
     <section class="tags-card">
-        <header class="tags-head"><meta charset="utf-8">
+        <header class="tags-head">
             <div>
                 <span class="tags-kicker"><?php _e('ALL TAGS'); ?></span>
                 <h2><?php _e('全部标签'); ?></h2>
@@ -88,7 +88,7 @@ $sleekPostTotal = count(sleek_all_posts());
                    href="<?php echo htmlspecialchars($sleekTag['permalink'], ENT_QUOTES, 'UTF-8'); ?>"
                    title="<?php echo htmlspecialchars($sleekTag['name'], ENT_QUOTES, 'UTF-8'); ?>">
                     <span class="tag-hash">#</span>
-                    <span class="tag-name"><?php echo htmlspecialchars($sleekTag['name'], ENT_QUOTES, 'UTF-8'); ?></span>
+                    <span class="tag-name"><?php echo htmlspecialchars(ltrim((string) $sleekTag['name'], '#＃ '), ENT_QUOTES, 'UTF-8'); ?></span>
                     <span class="tag-count"><?php echo (int) $sleekTag['count']; ?></span>
                 </a>
             <?php endforeach; ?>

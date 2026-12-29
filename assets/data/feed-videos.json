@@ -1,0 +1,137 @@
+{
+ "version": "2026-12-17",
+ "items": [
+  {
+   "kind": "douyin",
+   "key": "dy|https://v.douyin.com/DslDrC6StDc/",
+   "meta": {
+    "kind": "douyin",
+    "poster": "https://p3-sign.douyinpic.com/tos-cn-p-0015/o4t6xxngAvAiv5T1OPcly8jRBaIRIOIwuAliQ~tplv-dy-360p.jpeg?lk3s=138a59ce&x-expires=1798689600&x-signature=TwDg7kKSWf4%2FByVujOVLLnANGdw%3D&from=327834062&s=PackSourceEnum_AWEME_DETAIL&se=false&sc=origin_cover&biz_tag=aweme_video&l=2026121712072990DA432399A1AE422A83",
+    "source": "抖音",
+    "author": "清纯凤爪",
+    "caption": "爱你～～",
+    "url": "https://v.douyin.com/DslDrC6StDc/"
+   }
+  },
+  {
+   "kind": "douyin",
+   "key": "dy|https://v.douyin.com/lvpaAFUdm5E/",
+   "meta": {
+    "kind": "douyin",
+    "poster": "https://p3-sign.douyinpic.com/tos-cn-p-0015/o8bnj4AJeAgA3owDBG7WArCwzIBELB6im8egf1~tplv-dy-360p.jpeg?lk3s=138a59ce&x-expires=1798689600&x-signature=jYlXHTIdJWpBCq4wBNHnhjcH2T0%3D&from=327834062&s=PackSourceEnum_AWEME_DETAIL&se=false&sc=origin_cover&biz_tag=aweme_video&l=20261217120735A7A8B7BB38246744C7DD",
+    "source": "抖音",
+    "author": "戏剧人声",
+    "caption": "清波门-官方完整版来了！ 最近火得一塌糊涂的“同船共渡情意深”之清波门震撼版！感谢新编音乐作者@夏离Ls @小伏羲 @吕倩芸 @戏剧人声 郑念 @欢欢JoyWu @王凌霄 @江江好 @戏剧人声-肖正",
+    "url": "https://v.douyin.com/lvpaAFUdm5E/"
+   }
+  },
+  {
+   "kind": "native",
+   "key": "native|https://www.xinzhai.work/img/争渡.mp4",
+   "meta": {
+    "kind": "native",
+    "poster": "",
+    "source": "视频",
+    "author": "河上散人 @ 颐正堂",
+    "caption": "如梦令·常记溪亭日暮 （宋·李清照） 常记溪亭日暮， 沉醉不知归路。 兴尽晚回舟， 误入藕花深处。 争渡，争渡， 惊起一滩鸥鹭。",
+    "src": "https://www.xinzhai.work/img/争渡.mp4"
+   }
+  },
+  {
+   "kind": "native",
+   "key": "native|https://www.xinzhai.work/img/sanguo.mp4",
+   "meta": {
+    "kind": "native",
+    "poster": "",
+    "source": "视频",
+    "author": "河上散人 @ 颐正堂",
+    "caption": "大国良性互动，不是选择题，而是必答题。——习近平",
+    "src": "https://www.xinzhai.work/img/sanguo.mp4"
+   }
+  },
+  {
+   "kind": "bili",
+   "key": "bili|/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV13s4y1r7ET%3Fp%3D1",
+   "meta": {
+    "kind": "bili",
+    "poster": "https://www.xinzhai.work/usr/plugins/BilibiliPlayer/cover.php?u=https%3A%2F%2Fbimp.hdslb.com%2Fvideoshotpvhdboss%2F1190595238_dwxnzb-0001.jpg&w=480&h=270",
+    "source": "B站",
+    "author": "哔哩哔哩",
+    "caption": "【4K60FPS】张学友《小城大事》经典翻唱！活出生命现场！",
+    "src": "/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV13s4y1r7ET%3Fp%3D1"
+   }
+  },
+  {
+   "kind": "native",
+   "key": "native|https://www.xinzhai.work/img/huangshazima.mp4",
+   "meta": {
+    "kind": "native",
+    "poster": "",
+    "source": "视频",
+    "author": "河上散人 @ 颐正堂",
+    "caption": "慌啥子嘛，慢慢来，太阳下山还有月亮爬上来！",
+    "src": "https://www.xinzhai.work/img/huangshazima.mp4"
+   }
+  },
+  {
+   "kind": "bili",
+   "key": "bili|/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV14s411f7h6%3Fp%3D1",
+   "meta": {
+    "kind": "bili",
+    "poster": "https://www.xinzhai.work/usr/plugins/BilibiliPlayer/cover.php?u=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F9bebd4c89bc2dca9b8b84b81fb8beffb531322c1.jpg",
+    "source": "B站",
+    "author": "哔哩哔哩",
+    "caption": "【卡农】【睾音质】YTB名人丹麦老头古典吉他演绎卡农",
+    "src": "/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV14s411f7h6%3Fp%3D1"
+   }
+  },
+  {
+   "kind": "native",
+   "key": "native|https://www.xinzhai.work/img/wind.mp4",
+   "meta": {
+    "kind": "native",
+    "poster": "",
+    "source": "视频",
+    "author": "河上散人 @ 颐正堂",
+    "caption": "我问风，风不语 只携流云，漫过千里 我问风，风不语 轻掠枝头，摇落残絮 我问风，风不语 穿过长巷，带走旧事几许 我问风，风不语 转身向远山，悄悄去",
+    "src": "https://www.xinzhai.work/img/wind.mp4"
+   }
+  },
+  {
+   "kind": "bili",
+   "key": "bili|/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV1Hj411j7b5%3Fp%3D1",
+   "meta": {
+    "kind": "bili",
+    "poster": "https://www.xinzhai.work/usr/plugins/BilibiliPlayer/cover.php?u=https%3A%2F%2Fi0.hdslb.com%2Fbfs%2Farchive%2F63ca37b4376a57bda214ac0d2ecb2ce31fa3dc97.jpg",
+    "source": "B站",
+    "author": "哔哩哔哩",
+    "caption": "46754",
+    "src": "/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV1Hj411j7b5%3Fp%3D1"
+   }
+  },
+  {
+   "kind": "native",
+   "key": "native|https://www.xinzhai.work/img/mingyun.mp4",
+   "meta": {
+    "kind": "native",
+    "poster": "",
+    "source": "视频",
+    "author": "河上散人 @ 颐正堂",
+    "caption": "命运",
+    "src": "https://www.xinzhai.work/img/mingyun.mp4"
+   }
+  },
+  {
+   "kind": "bili",
+   "key": "bili|/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV1M8411m7Ui%3Fp%3D1",
+   "meta": {
+    "kind": "bili",
+    "poster": "https://www.xinzhai.work/usr/plugins/BilibiliPlayer/cover.php?u=https%3A%2F%2Fi0.hdslb.com%2Fbfs%2Farchive%2Fda1ebd7213f1e620bfa2a9b51350c95ce981cc88.jpg",
+    "source": "B站",
+    "author": "哔哩哔哩",
+    "caption": "听说你们最喜欢周海媚版芷若？主题曲《刀剑如梦》也很经典",
+    "src": "/usr/plugins/BilibiliPlayer/bili.php?action=mpd&p=1&url=https%3A%2F%2Fwww.bilibili.com%2Fvideo%2FBV1M8411m7Ui%3Fp%3D1"
+   }
+  }
+ ]
+}

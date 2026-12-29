@@ -86,7 +86,7 @@ $doubanRefreshUrl = $this->permalink . (strpos($this->permalink, '?') === false 
         </div>
 
         <section class="douban-panel" data-douban-panel="movies" hidden>
-            <header class="douban-panel-head"><meta charset="utf-8">
+            <header class="douban-panel-head">
                 <h2><?php echo $doubanMovieSource; ?></h2>
                 <span><?php echo $doubanUser !== '' && $doubanMovieSource === '我的电影' ? '来自豆瓣收藏' : '豆瓣热门推荐'; ?></span>
             </header>

@@ -42,13 +42,22 @@ $this->need('header.php');
             </a>
         </div>
 
-        <h1 class="post-title"><?php $this->title(); ?></h1>
+        <?php ob_start(); $this->title(); $sleekPostHeading = ob_get_clean(); ?>
+        <h1 class="post-title"><?php echo htmlspecialchars(sleek_normalize_live_title((string) $sleekPostHeading), ENT_QUOTES, 'UTF-8'); ?></h1>
 
         <div class="post-meta">
             <span class="meta-item"><?php sleek_icon('calendar'); ?><time datetime="<?php $this->date('c'); ?>"><?php $this->date('Y/m/d H:i'); ?></time></span>
-            <?php if ($this->categories): ?>
+            <?php $sleekWxMeta = sleek_post_wx_meta($this); ?>
+            <?php $sleekPlatform = $sleekWxMeta === null ? sleek_post_platform($this) : null; ?>
+            <?php if ($sleekWxMeta !== null): ?>
+                <span class="meta-item meta-wx-source"><span class="meta-wx-lead">来自</span><?php echo sleek_wx_source_html(''); ?></span>
+            <?php elseif ($sleekPlatform !== null): ?>
+                <span class="meta-item meta-platform-source"><span class="meta-wx-lead">来自</span><?php echo sleek_platform_source_html($sleekPlatform); ?></span>
+            <?php elseif ($this->categories): ?>
                 <span class="meta-item"><?php sleek_icon('folder'); ?><?php $this->category(' / '); ?></span>
             <?php endif; ?>
+            <?php $sleekPostOrigin = sleek_post_origin($this); ?>
+            <?php if ($sleekPostOrigin !== ''): ?><span class="meta-item meta-origin"><?php echo $sleekPostOrigin; ?></span><?php endif; ?>
             <span class="meta-item meta-like"><?php sleek_like_button($this->cid, 'like-btn-meta', true); ?></span>
             <span class="meta-item"><?php sleek_icon('clock'); ?><?php _e('约'); ?> <?php echo $sleekWords; ?> <?php _e('分钟'); ?></span>
             <span class="meta-item"><?php sleek_icon('comment'); ?><a href="#comments"><?php _e('评论'); ?></a></span>
@@ -75,6 +84,7 @@ $this->need('header.php');
             },
             $sleekPostBody
         );
+        $sleekPostBody = sleek_render_content_emoji_html($sleekPostBody);
         $sleekPostBody = preg_replace('/<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>/i', '', $sleekPostBody);
         echo $sleekPostBody;
         ?>
@@ -84,7 +94,7 @@ $this->need('header.php');
         <footer class="post-tags">
             <?php foreach ($sleekTags as $tag): ?>
                 <a class="tag-chip" href="<?php echo htmlspecialchars($tag['permalink'], ENT_QUOTES, 'UTF-8'); ?>">
-                    <span class="hash">#</span><?php echo htmlspecialchars($tag['name'], ENT_QUOTES, 'UTF-8'); ?>
+                    <span class="hash">#</span><?php echo htmlspecialchars(ltrim((string) $tag['name'], '#＃ '), ENT_QUOTES, 'UTF-8'); ?>
                 </a>
             <?php endforeach; ?>
         </footer>

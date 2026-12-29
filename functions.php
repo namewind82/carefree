@@ -10,6 +10,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 require_once __DIR__ . '/inc-heatmap.php';
+require_once __DIR__ . '/inc-publish.php';
 
 /* -------------------------------------------------------------------------
  * 后台主题设置
@@ -29,10 +30,27 @@ function themeConfig($form)
 {
     $text = sleek_element_class('Text');
     $textarea = sleek_element_class('Textarea');
-    $textarea = sleek_element_class('Textarea');
     $select = sleek_element_class('Select');
     $radio = sleek_element_class('Radio');
-    $textarea = sleek_element_class('Textarea');
+
+    $form->addInput(new $select(
+        'navLayout',
+        array(
+            'top' => _t('顶部导航栏（默认）'),
+            'sidebar' => _t('侧边栏导航'),
+        ),
+        'top',
+        _t('导航栏位置'),
+        _t('选择站点主导航的位置：顶部横向导航栏，或左侧固定侧边栏；侧边栏布局在小于 1200px 的屏幕上自动回退为顶部导航。')
+    ));
+
+    $form->addInput(new $text(
+        'weatherCity',
+        null,
+        '遵义',
+        _t('天气城市'),
+        _t('侧栏当地天气默认显示的城市，填写城市名，例如「遵义」。填写 auto 则按访客 IP 自动定位；由于定位依据网络出口 IP，部分运营商、代理或内嵌浏览器可能定位到其他城市。')
+    ));
 
     $form->addInput(new $text(
         'headerImage',
@@ -107,52 +125,6 @@ function themeConfig($form)
         _t('顶部样式'),
         _t('经典封面保留当前头像叠在封面上的样式；微信样式将头像与资料移到封面下方。')
     ));
-    $form->addInput(new $select(
-        'bgEffect',
-        array(
-            'particles' => _t('粒子流动（默认）'),
-            'none' => _t('纯色背景'),
-        ),
-        'particles',
-        _t('页面背景'),
-        _t('粒子层固定铺满窗口、位于内容下方；深色配色下自动换成浅色粒子。移动端与「减少动态效果」系统设置下会自动降级。')
-    ));
-
-    $form->addInput(new $text(
-        'bgParticlesCount',
-        null,
-        '240',
-        _t('粒子数量'),
-        _t('建议 80–220。数值越大越耗电，低端设备上会更明显。')
-    ));
-
-    $form->addInput(new $text(
-        'bgParticlesOpacity',
-        null,
-        '70',
-        _t('粒子不透明度'),
-        _t('0–100 的整数，默认 70；想更含蓄可以调到 30–40。')
-    ));
-
-    $form->addInput(new $select(
-        'bgParticlesLinks',
-        array(
-            '1' => _t('显示'),
-            '0' => _t('隐藏'),
-        ),
-        '1',
-        _t('粒子连线'),
-        _t('相邻粒子之间的细线，关闭后画面更干净。')
-    ));
-
-    $form->addInput(new $text(
-        'bgParticlesSpread',
-        null,
-        '130',
-        _t('连线距离'),
-        _t('像素值，默认 130；调大会连得更远，也更容易显得杂乱。')
-    ));
-
 
     $form->addInput(new $radio(
         'themeColor',
@@ -166,7 +138,7 @@ function themeConfig($form)
         ),
         'default',
         _t('主题配色'),
-        _t('默认使用当前澄蓝；另有松绿、琥珀、朱砂、青瓷四种低饱和配色。')
+        _t('澄蓝为默认，另有松绿、琥珀、朱砂、黛蓝四种低饱和配色；简灰保留原有灰度纸墨风格。')
     ));
 
     $form->addInput(new $select(
@@ -217,6 +189,22 @@ function themeConfig($form)
         _t('页脚附加信息'),
         _t('支持 HTML，例如备案号、公安备案等。')
     ));
+    $form->addInput(new $text(
+        'qqNumber',
+        null,
+        '',
+        _t('QQ 号码'),
+        _t('显示在侧栏顶部 QQ 图标；可填写 QQ 号码（点击打开 QQ 临时会话）或完整链接；留空时点击图标会提示未填写。')
+    ));
+
+    $form->addInput(new $text(
+        'githubUrl',
+        null,
+        '',
+        _t('GitHub 地址'),
+        _t('显示在侧栏顶部 GitHub 图标；可填写用户名或完整地址，例如 https://github.com/yourname。')
+    ));
+
 
     $form->addInput(new $textarea(
         'customCss',
@@ -225,6 +213,21 @@ function themeConfig($form)
         _t('自定义 CSS'),
         _t('会追加在主题样式之后，便于微调。')
     ));
+
+    $adminCss = sleek_theme_url('assets/admin/theme-settings.css?v=2');
+    $adminJs = sleek_theme_url('assets/admin/theme-settings.js?v=3');
+    echo '<link rel="stylesheet" id="carefree-theme-settings-css" href="' . htmlspecialchars($adminCss, ENT_QUOTES, 'UTF-8') . '">' . "\n";
+    echo '<script id="carefree-theme-settings-js" src="' . htmlspecialchars($adminJs, ENT_QUOTES, 'UTF-8') . '"></script>' . "\n";
+}
+
+/**
+ * 当前导航栏布局：top（顶部）| sidebar（侧边栏）
+ */
+function sleek_nav_layout()
+{
+    $layout = strtolower(trim((string) sleek_option('navLayout', 'top')));
+
+    return $layout === 'sidebar' ? 'sidebar' : 'top';
 }
 
 /**
@@ -651,40 +654,22 @@ function sleek_accent()
 }
 
 /**
- * 状态线性图标
+ * 状态机器人图标（无脚本时的静态回退）
  */
 function sleek_status_icon($name)
 {
-    $icons = array(
-        'leaf' => '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /> <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />',
-        'smile' => '<circle cx="12" cy="12" r="10" /> <path d="M8 14s1.5 2 4 2 4-2 4-2" /> <line x1="9" x2="9.01" y1="9" y2="9" /> <line x1="15" x2="15.01" y1="9" y2="9" />',
-        'bomb' => '<circle cx="11" cy="13" r="9" /> <path d="M14.35 4.65 16.3 2.7a2.41 2.41 0 0 1 3.4 0l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.95 1.95" /> <path d="m22 2-1.5 1.5" />',
-        'fish' => '<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z" /> <path d="M18 12v.5" /> <path d="M16 17.93a9.77 9.77 0 0 1 0-11.86" /> <path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33" /> <path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4" /> <path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98" />',
-        'sun' => '<circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" />',
-        'battery-low' => '<rect width="16" height="10" x="2" y="7" rx="2" ry="2" /> <line x1="22" x2="22" y1="11" y2="13" /> <line x1="6" x2="6" y1="11" y2="13" />',
-        'hourglass' => '<path d="M5 22h14" /> <path d="M5 2h14" /> <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /> <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />',
-        'zap' => '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />',
-        'cloud-rain' => '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /> <path d="M16 14v6" /> <path d="M8 14v6" /> <path d="M12 16v6" />',
-        'brain' => '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" /> <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" /> <path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" /> <path d="M17.599 6.5a3 3 0 0 0 .399-1.375" /> <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" /> <path d="M3.477 10.896a4 4 0 0 1 .585-.396" /> <path d="M19.938 10.5a4 4 0 0 1 .585.396" /> <path d="M6 18a4 4 0 0 1-1.967-.516" /> <path d="M19.967 17.484A4 4 0 0 1 18 18" />',
-        'sparkles' => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /> <path d="M20 3v4" /> <path d="M22 5h-4" /> <path d="M4 17v2" /> <path d="M5 18H3" />',
-        'bot' => '<path d="M12 8V4H8" /> <rect width="16" height="12" x="4" y="8" rx="2" /> <path d="M2 14h2" /> <path d="M20 14h2" /> <path d="M15 13v2" /> <path d="M9 13v2" />',
-        'brick-wall' => '<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M12 9v6" /> <path d="M16 15v6" /> <path d="M16 3v6" /> <path d="M3 15h18" /> <path d="M3 9h18" /> <path d="M8 15v6" /> <path d="M8 3v6" />',
-        'book-open' => '<path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />',
-        'briefcase-business' => '<path d="M12 12h.01" /> <path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" /> <path d="M22 13a18.15 18.15 0 0 1-20 0" /> <rect width="20" height="14" x="2" y="6" rx="2" />',
-        'plane' => '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />',
-        'house' => '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />',
-        'moon' => '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />',
-        'party-popper' => '<path d="M5.8 11.3 2 22l10.7-3.79" /> <path d="M4 3h.01" /> <path d="M22 8h.01" /> <path d="M15 2h.01" /> <path d="M22 20h.01" /> <path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10" /> <path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17" /> <path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7" /> <path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z" />',
-        'pencil' => '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" />',
-    );
-
     $name = preg_replace('/[^a-z0-9-]/', '', strtolower((string) $name));
 
-    if (!isset($icons[$name])) {
-        $name = 'leaf';
-    }
-
-    return '<svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $icons[$name] . '</svg>';
+    return '<svg class="status-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">'
+        . '<rect x="1.2" y="4.6" width="21.6" height="14.8" rx="6.8" fill="#2f3a46" />'
+        . '<rect x="2.5" y="5.9" width="19" height="12.2" rx="5.7" fill="#9fb6c6" />'
+        . '<rect x="3.5" y="6.9" width="17" height="10.2" rx="4.9" fill="#17222e" />'
+        . '<rect x="4.5" y="7.9" width="15" height="8.2" rx="4.0" fill="#241710" />'
+        . '<path d="M4.7 13.2c2.6-.9 4.8-.9 7.3 0s4.8.9 7.3 0v2.9H4.7z" fill="#1a414a" />'
+        . '<rect x="7.8" y="10.2" width="2.1" height="3.0" rx="0.7" fill="#62d6ff" />'
+        . '<rect x="14.1" y="10.2" width="2.1" height="3.0" rx="0.7" fill="#62d6ff" />'
+        . '<path d="M10.7 14.7c.8.7 1.8.7 2.6 0" stroke="#62d6ff" stroke-width="1" stroke-linecap="round" />'
+        . '</svg>';
 }
 
 /**
@@ -1052,6 +1037,42 @@ function sleek_links_items($limit = 0)
 }
 
 /**
+ * 友圈页待审核友链申请数量（所有访客可见）
+ */
+function sleek_links_pending_count($cid)
+{
+    static $cache = array();
+    $cid = (int) $cid;
+
+    if ($cid <= 0) {
+        return 0;
+    }
+    if (array_key_exists($cid, $cache)) {
+        return $cache[$cid];
+    }
+
+    $cache[$cid] = 0;
+
+    try {
+        $db = sleek_db();
+        $row = $db->fetchRow(
+            $db->select('COUNT(*) AS total')
+                ->from('table.comments')
+                ->where('cid = ?', $cid)
+                ->where('type = ?', 'comment')
+                ->where('status = ?', 'waiting')
+        );
+        if ($row && isset($row['total'])) {
+            $cache[$cid] = (int) $row['total'];
+        }
+    } catch (\Throwable $e) {
+        $cache[$cid] = 0;
+    }
+
+    return $cache[$cid];
+}
+
+/**
  * 主导航项目（首页 + 所有独立页面）
  */
 function sleek_nav_items($archive)
@@ -1063,6 +1084,7 @@ function sleek_nav_items($archive)
             'url' => $options->siteUrl,
             'icon' => 'home',
             'active' => $archive->is('index'),
+            'badge' => 0,
         ),
     );
 
@@ -1073,11 +1095,19 @@ function sleek_nav_items($archive)
     $class::alloc()->to($pages);
 
     while ($pages->next()) {
+        // 发布页仅通过右下角悬浮入口打开，不显示在顶部/抽屉导航中。
+        if ($pages->slug === 'publish') {
+            continue;
+        }
+
+        $isLinksPage = $pages->slug === 'links';
+        $navLabel = $isLinksPage ? '友圈' : $pages->title;
         $items[] = array(
-            'label' => $pages->title,
+            'label' => $navLabel,
             'url' => $pages->permalink,
             'icon' => sleek_nav_icon($pages->slug, $pages->title),
             'active' => $archive->is('page', $pages->slug),
+            'badge' => $isLinksPage ? sleek_links_pending_count((int) $pages->cid) : 0,
         );
     }
 
@@ -1153,6 +1183,18 @@ function sleek_time_ago($timestamp)
  * 超过 3 天直接显示具体日期。
  * 用站点时区的自然日算天数，避免跨零点时显示成“1 小时前”。
  */
+/**
+ * 实况动态若发布时未写标题，旧数据里会带“月-日 时:分”的自动时间，展示时统一还原为纯标题。
+ */
+function sleek_normalize_live_title(string $title): string
+{
+    $title = trim($title);
+    if (preg_match('/^实况动态\s+\d{1,2}-\d{1,2}\s+\d{1,2}:\d{2}$/u', $title)) {
+        return '实况动态';
+    }
+    return $title;
+}
+
 function sleek_relative_date($post)
 {
     $timestamp = (int) $post->created;
@@ -1201,7 +1243,17 @@ function sleek_excerpt($post, $length = 120, $content = null, &$truncated = null
 {
     $truncated = false;
     $html = null === $content ? (string) $post->content : (string) $content;
+
+    // 摘要会 strip_tags，先用占位符保住正文表情短码，截断后再还原。
+    $html = preg_replace_callback('/:e(\d{2}):/', function ($matches) {
+        $index = (int) $matches[1];
+        return ($index >= 1 && $index <= sleek_comment_emoji_count())
+            ? '@@SLEEK_EMOJI_' . $matches[1] . '@@'
+            : $matches[0];
+    }, $html);
+
     $html = preg_replace('/<(script|style)[^>]*>.*?<\/\1>/is', '', $html);
+    $html = preg_replace('/<div\b[^>]*class="[^"]*\b(?:wx-live-card|wx-voice-card|wx-share-card)\b[^"]*"[^>]*>.*?<\/div>/is', ' ', $html);
     $html = preg_replace('/<(p|div|br|li|h[1-6]|blockquote|pre|tr)[^>]*>/i', ' ', $html);
     $text = strip_tags($html);
     $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
@@ -1221,7 +1273,25 @@ function sleek_excerpt($post, $length = 120, $content = null, &$truncated = null
         $truncated = true;
     }
 
+    // 截断可能把占位符切成一半，先清掉残片，再还原成 :eNN:。
+    $text = preg_replace('/@@SLEEK_EMOJI_(?:\d{0,2}(?:@@)?)?…?$/', '…', $text);
+    $text = preg_replace('/@@SLEEK_EMOJI_(\d{2})@@/', ':e$1:', $text);
+
     return $text;
+}
+
+/**
+ * 转义纯文本后渲染评论表情，用于首页摘要/说说正文。
+ */
+function sleek_format_plain_text_with_emoji($text, $useNl2br = false)
+{
+    $html = htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+
+    if ($useNl2br) {
+        $html = nl2br($html);
+    }
+
+    return sleek_render_content_emoji_html($html);
 }
 
 /**
@@ -1240,6 +1310,10 @@ function sleek_videos($html, $limit = 1)
         $inner = $match[2];
         $src = '';
         $poster = '';
+
+        if (preg_match('/\bclass\s*=\s*["\'][^"\']*\bwx-live-video\b/i', $attrs)) {
+            continue;
+        }
 
         if (preg_match('/\bsrc\s*=\s*["\']([^"\']+)["\']/i', $attrs, $m)) {
             $src = $m[1];
@@ -1274,6 +1348,21 @@ function sleek_videos($html, $limit = 1)
 /**
  * 首页短文：保留 Markdown 渲染后的正文结构
  */
+/** B 站卡片没有封面时，用文章封面顶上（替换掉默认图） */
+function sleek_bili_card_cover($html, $cover)
+{
+    $cover = trim((string) $cover);
+    if ($cover === '' || false === strpos($html, 'bili-card is-plain')) {
+        return $html;
+    }
+
+    return str_replace(
+        '<div class="bili-card is-plain"',
+        '<div class="bili-card" data-bili-cover="' . htmlspecialchars($cover, ENT_QUOTES, 'UTF-8') . '"',
+        $html
+    );
+}
+
 function sleek_home_rich_html($post, $source = null)
 {
     $html = null === $source ? (string) $post->content : (string) $source;
@@ -1285,13 +1374,33 @@ function sleek_home_rich_html($post, $source = null)
     $html = preg_replace('/<!--SLEEK_MUSIC_START-->.*?<!--SLEEK_MUSIC_END-->/is', '', $html);
     $html = preg_replace('/\[music\b[^\]]*\]/i', '', $html);
     $html = preg_replace('/\[163\b[^\]]*\]/i', '', $html);
+    $html = sleek_render_content_emoji_html($html);
+    $voiceBlocks = array();
+    $html = preg_replace_callback('/<div\b[^>]*class="[^"]*\bwx-voice-card\b[^"]*"[^>]*>.*?<\/div>/is', function ($m) use (&$voiceBlocks) {
+        $key = 'WXVOICEPLACEHOLDER' . count($voiceBlocks) . 'END';
+        $voiceBlocks[$key] = $m[0];
+        return $key;
+    }, $html);
+    $liveBlocks = array();
+    $html = preg_replace_callback('/<div\b[^>]*class="[^"]*\bwx-live-card\b[^"]*"[^>]*>.*?<\/div>/is', function ($m) use (&$liveBlocks) {
+        $key = 'WXLIVEPLACEHOLDER' . count($liveBlocks) . 'END';
+        $liveBlocks[$key] = $m[0];
+        return $key;
+    }, $html);
     $html = preg_replace('/!\[[^\]]*\]\([^)]*\)/i', '', $html);
     $html = preg_replace('/!\[[^\]]*\]\[[^\]]*\]/i', '', $html);
-    $html = preg_replace('/<img\b[^>]*>/i', '', $html);
+    /* B 站 / 抖音卡片和正文表情保留，其余图片不进文本 */
+    $html = preg_replace('/<img\b(?![^>]*\b(?:bili-card-img|douyin-cover|douyin-avatar|comment-emoji|content-emoji|wx-card-cover)\b)[^>]*>/i', '', $html);
     $html = preg_replace('/<span\b[^>]*\bclass="[^"]*\bbili-player\b[^"]*"[^>]*>.*?<\/span>\s*<\/span>/is', '', $html);
     $html = preg_replace('/<(audio|video|iframe|figure)\b[^>]*>.*?<\/\1>/is', '', $html);
     $html = preg_replace('/<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>/i', '', $html);
     $html = preg_replace('/<!--more-->/i', '', $html);
+    foreach ($voiceBlocks as $key => $block) {
+        $html = str_replace($key, $block, $html);
+    }
+    foreach ($liveBlocks as $key => $block) {
+        $html = str_replace($key, $block, $html);
+    }
     $html = trim($html);
 
     if ($html === '') {
@@ -1300,7 +1409,7 @@ function sleek_home_rich_html($post, $source = null)
 
     $text = trim(strip_tags($html));
 
-    if ($text === '' && !preg_match('/<(ul|ol|blockquote|pre|table|hr)\b/i', $html)) {
+    if ($text === '' && !preg_match('/<(ul|ol|blockquote|pre|table|hr|audio)\b/i', $html) && !preg_match('/\b(?:wx-live-card|wx-share-card)\b/i', $html)) {
         return '';
     }
 
@@ -1314,7 +1423,8 @@ function sleek_images($html, $limit = 9)
 {
     $images = array();
 
-    if (preg_match_all('/<img\b[^>]*>/i', (string) $html, $matches)) {
+    /* B 站 / 抖音卡片内的图片不算正文图片 */
+    if (preg_match_all('/<img\b(?![^>]*\b(?:bili-card-img|douyin-cover|douyin-avatar)\b)[^>]*>/i', (string) $html, $matches)) {
         foreach ($matches[0] as $tag) {
         $src = '';
 
@@ -1461,12 +1571,123 @@ function sleek_comment_excerpt($text, $length = 80)
         $text = function_exists('mb_substr')
             ? mb_substr($text, 0, $length, 'UTF-8')
             : substr($text, 0, $length);
+        $text = preg_replace('/:e\d{0,2}:?$/', '', $text);
         $text = preg_replace('/[，、；：,;:\s]+$/u', '', $text);
         $text .= '…';
     }
 
     return $text;
 }
+
+function sleek_comment_emoji_count()
+{
+    return 45;
+}
+
+function sleek_comment_emoji_url($index)
+{
+    $index = max(1, min(sleek_comment_emoji_count(), (int) $index));
+
+    return sleek_theme_url('assets/img/comment-emojis/e' . str_pad((string) $index, 2, '0', STR_PAD_LEFT) . '.png') . '?v=2';
+}
+
+function sleek_comment_emoji_token($index)
+{
+    return ':e' . str_pad((string) $index, 2, '0', STR_PAD_LEFT) . ':';
+}
+
+function sleek_comment_emoji_panel_html()
+{
+    $html = '<div class="comment-emoji-grid" role="group" aria-label="评论表情">';
+
+    for ($i = 1; $i <= sleek_comment_emoji_count(); $i++) {
+        $token = sleek_comment_emoji_token($i);
+        $url = sleek_comment_emoji_url($i);
+        $label = '表情 ' . $i;
+        $html .= '<button type="button" class="emoji-item comment-emoji-item" data-emoji="' . htmlspecialchars($token, ENT_QUOTES, 'UTF-8') . '" title="' . $label . '" aria-label="' . $label . '">'
+            . '<img src="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" alt="" width="26" height="26" loading="lazy" decoding="async">'
+            . '</button>';
+    }
+
+    $html .= '</div>';
+
+    return $html;
+}
+
+function sleek_render_comment_emoji_html($html)
+{
+    return preg_replace_callback('/:e(\d{2}):/', function ($matches) {
+        $index = (int) $matches[1];
+
+        if ($index < 1 || $index > sleek_comment_emoji_count()) {
+            return $matches[0];
+        }
+
+        $url = sleek_comment_emoji_url($index);
+        $label = '表情 ' . $index;
+
+        return '<img class="comment-emoji" src="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" alt="' . $label . '" width="22" height="22" loading="lazy" decoding="async">';
+    }, (string) $html);
+}
+
+function sleek_format_comment_plain($text)
+{
+    return sleek_render_comment_emoji_html(
+        htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
+    );
+}
+
+/**
+ * 正文里的 :e01: - :e45: 直接渲染为表情图片。
+ * 仅处理文本节点，跳过代码块、脚本、样式和 HTML 标签属性。
+ */
+function sleek_render_content_emoji_html($html)
+{
+    $html = (string) $html;
+
+    if ($html === '' || strpos($html, ':e') === false) {
+        return $html;
+    }
+
+    return preg_replace_callback(
+        '/(<(pre|code|script|style|textarea)\b[^>]*>.*?<\/\2>)|(<[^>]+>)|:e(\d{2}):/is',
+        function ($matches) {
+            if (!empty($matches[1]) || !empty($matches[3])) {
+                return $matches[0];
+            }
+
+            $index = isset($matches[4]) ? (int) $matches[4] : 0;
+
+            if ($index < 1 || $index > sleek_comment_emoji_count()) {
+                return $matches[0];
+            }
+
+            $url = sleek_comment_emoji_url($index);
+            $label = '表情 ' . $index;
+
+            return '<img class="comment-emoji content-emoji" src="'
+                . htmlspecialchars($url, ENT_QUOTES, 'UTF-8')
+                . '" alt="' . $label . '" width="26" height="26" loading="lazy" decoding="async">';
+        },
+        $html
+    );
+}
+
+function sleek_register_content_emoji_filter()
+{
+    if (!class_exists('Typecho\\Plugin')) {
+        return;
+    }
+
+    $callback = function ($content, $widget = null, $last = null) {
+        $html = null !== $last ? $last : $content;
+
+        return is_string($html) ? sleek_render_content_emoji_html($html) : $html;
+    };
+
+    \Typecho\Plugin::factory('Widget\\Base\\Contents')->contentEx = $callback;
+}
+sleek_register_content_emoji_filter();
 
 /**
  * 每篇文章最新的一条已审核回复（parent > 0）
@@ -1622,18 +1843,23 @@ function sleek_like_fingerprint($cid, $client = '')
 
 function sleek_reactions()
 {
-    return array(
-        'like'  => array('label' => '喜欢',   'img' => 'like-v2.png'),
-        'thumb' => array('label' => '点赞',   'img' => 'thumb-v2.png'),
-        'music' => array('label' => '好听',   'img' => 'music-v2.png'),
-        'muyu'  => array('label' => '敲木鱼', 'img' => 'muyu-v2.png'),
-        'flirt' => array('label' => '花心',   'img' => 'flirt-v2.png'),
-        'cool'  => array('label' => '酷',     'img' => 'cool-v2.png'),
-        'yes'   => array('label' => '同意',   'img' => 'yes-v2.png'),
-        'no'    => array('label' => '反对',   'img' => 'no-v2.png'),
-        'sigh'  => array('label' => '叹息',   'img' => 'sigh-v2.png'),
-        'wry'   => array('label' => '苦笑',   'img' => 'wry-v2.png'),
+    $reactions = array(
+        'like'    => array('label' => '爱心眼', 'img' => 'blob/like.gif'),
+        'smile'   => array('label' => '微笑',   'img' => 'blob/smile.gif'),
+        'gentle'  => array('label' => '浅笑',   'img' => 'blob/gentle.gif'),
+        'shock'   => array('label' => '吃惊',   'img' => 'blob/shock.gif'),
+        'cry'     => array('label' => '大哭',   'img' => 'blob/cry.gif'),
+        'sad'     => array('label' => '难过',   'img' => 'blob/sad.gif'),
+        'sleepy'  => array('label' => '犯困',   'img' => 'blob/sleepy.gif'),
+        'wave'    => array('label' => '打招呼', 'img' => 'blob/wave.gif'),
+        'flushed' => array('label' => '脸红',   'img' => 'blob/flushed.gif'),
+        'kiss'    => array('label' => '亲亲',   'img' => 'blob/kiss.gif'),
+        'cool'    => array('label' => '酷',     'img' => 'blob/cool.gif'),
+        'playful' => array('label' => '俏皮',   'img' => 'blob/playful.gif'),
+        'grin'    => array('label' => '大笑',   'img' => 'blob/grin.gif'),
     );
+
+    return $reactions;
 }
 
 /**
@@ -1647,7 +1873,7 @@ function sleek_reaction_src($key)
         return '';
     }
 
-    return sleek_theme_url('assets/img/reactions/' . $all[$key]['img']) . '?v=4';
+    return sleek_theme_url('assets/img/reactions/' . $all[$key]['img']) . '?v=12';
 }
 
 function sleek_reaction_key($key)
@@ -1657,10 +1883,22 @@ function sleek_reaction_key($key)
 
     /* Older likes were stored with the previous palette; keep them readable. */
     $legacy = array(
-        'heart' => 'like',
-        'love'  => 'flirt',
-        'haha'  => 'wry',
-        'wow'   => 'sigh',
+        // 更早版本的反应键
+        'heart' => 'like', 'love' => 'kiss', 'haha' => 'grin', 'wow' => 'shock',
+        'thumb' => 'like', 'flirt' => 'kiss', 'cool' => 'cool', 'yes' => 'smile',
+        'no' => 'gentle', 'sigh' => 'sad', 'wry' => 'shock', 'muyu' => 'sleepy',
+        'happy' => 'grin', 'bow' => 'smile', 'zen' => 'sleepy', 'gourd' => 'gentle',
+        'sorry' => 'shock', 'whisk' => 'gentle', 'music' => 'cool', 'free' => 'sleepy',
+        'awkward' => 'shock', 'tea' => 'kiss', 'sleep' => 'sleepy', 'think' => 'cool',
+        'run' => 'shock',
+
+        // 24 个旧版 BLOB 映射去重后的归并关系
+        'badsmile' => 'playful', 'tongue' => 'playful', 'tonguebig' => 'grin',
+        'drool' => 'gentle', 'sideeye' => 'cool', 'wink' => 'playful',
+        'smug' => 'cool', 'sleazy' => 'kiss', 'fakesmile' => 'gentle',
+        'biglaugh' => 'grin', 'laughcry' => 'cry', 'sob' => 'cry',
+        'angry' => 'flushed', 'roar' => 'flushed', 'disdain' => 'gentle',
+        'coldsweat' => 'shock', 'sweat' => 'shock', 'weary' => 'sad', 'daze' => 'shock',
     );
 
     if (isset($legacy[$key])) {
@@ -1668,6 +1906,28 @@ function sleek_reaction_key($key)
     }
 
     return isset($all[$key]) ? $key : '';
+}
+
+/**
+ * 表情点赞独立存表，避免内部计数作为自定义字段出现在文章编辑页，
+ * 也避免编辑文章保存时把表情记录覆盖为纯数字。
+ */
+function sleek_likes_create_table($db)
+{
+    $table = str_replace('`', '', $db->getPrefix() . 'sleek_likes');
+
+    try {
+        $db->query(
+            'CREATE TABLE IF NOT EXISTS `' . $table . '` ('
+            . '`cid` int(10) unsigned NOT NULL,'
+            . '`ledger` longtext NOT NULL,'
+            . '`updated` int(10) unsigned NOT NULL DEFAULT 0,'
+            . 'PRIMARY KEY (`cid`)'
+            . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (Throwable $e) {
+        // 建表失败时由外层回退为空记录，不打断页面输出。
+    }
 }
 
 /**
@@ -1701,16 +1961,24 @@ function sleek_likes($cid, $mode = '', $client = '', $reaction = 'heart')
 
     try {
         $db = sleek_db();
-        $row = $db->fetchRow(
-            $db->select('int_value', 'str_value')->from('table.fields')
-                ->where('cid = ?', $cid)
-                ->where('name = ?', 'sleek_likes')
-        );
+
+        try {
+            $row = $db->fetchRow(
+                $db->select('ledger')->from('table.sleek_likes')
+                    ->where('cid = ?', $cid)
+            );
+        } catch (Throwable $e) {
+            sleek_likes_create_table($db);
+            $row = $db->fetchRow(
+                $db->select('ledger')->from('table.sleek_likes')
+                    ->where('cid = ?', $cid)
+            );
+        }
 
         $ledger = array();
 
-        if ($row && !empty($row['str_value'])) {
-            $decoded = json_decode((string) $row['str_value'], true);
+        if ($row && !empty($row['ledger'])) {
+            $decoded = json_decode((string) $row['ledger'], true);
 
             if (is_array($decoded)) {
                 $ledger = $decoded;
@@ -1774,23 +2042,19 @@ function sleek_likes($cid, $mode = '', $client = '', $reaction = 'heart')
 
             if ($row) {
                 $db->query(
-                    $db->update('table.fields')
+                    $db->update('table.sleek_likes')
                         ->rows(array(
-                            'int_value' => $count,
-                            'str_value' => $encoded,
+                            'ledger' => $encoded,
+                            'updated' => time(),
                         ))
                         ->where('cid = ?', $cid)
-                        ->where('name = ?', 'sleek_likes')
                 );
             } else {
                 $db->query(
-                    $db->insert('table.fields')->rows(array(
+                    $db->insert('table.sleek_likes')->rows(array(
                         'cid' => $cid,
-                        'name' => 'sleek_likes',
-                        'type' => 'int',
-                        'str_value' => $encoded,
-                        'int_value' => $count,
-                        'float_value' => 0,
+                        'ledger' => $encoded,
+                        'updated' => time(),
                     ))
                 );
             }
@@ -1847,7 +2111,7 @@ function sleek_like_button($cid, $class = '', $label = true)
     <span class="<?php echo htmlspecialchars($classes, ENT_QUOTES, 'UTF-8'); ?>"
           data-like-cid="<?php echo $cid; ?>"
           aria-label="点赞总数">
-        <span class="like-heart" aria-hidden="true"><span class="like-emotion"></span></span>
+        <span class="like-heart" aria-hidden="true"><img class="like-heart-img" src="<?php echo htmlspecialchars(sleek_reaction_src('like'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="18" height="18" decoding="async"></span>
         <span class="like-count"><?php echo (int) $data['count']; ?></span>
     </span>
     <?php
@@ -1863,7 +2127,8 @@ function sleek_reaction_bar($cid, $data)
     $breakdown = isset($data['breakdown']) && is_array($data['breakdown']) ? $data['breakdown'] : array();
     $mine = isset($data['mine']) ? (string) $data['mine'] : '';
     $total = isset($data['count']) ? (int) $data['count'] : 0;
-    $url = rtrim((string) sleek_options()->siteUrl, '/') . '/?sleek_like=' . $cid;
+    /* 用同源相对地址，避免从无 www 或 http 入口打开时被跨域拦截 */
+    $url = '/?sleek_like=' . $cid;
     ?>
     <div class="reaction-bar<?php echo $total > 0 ? ' has-reactions' : ''; ?>"
          data-reaction-cid="<?php echo $cid; ?>"
@@ -1878,7 +2143,7 @@ function sleek_reaction_bar($cid, $data)
                 }
 
                 printf(
-                    '<button type="button" class="reaction-chip%s" data-reaction="%s" title="%s" aria-label="%s"><img class="reaction-emoji" src="%s" alt="" width="20" height="20" decoding="async"><span class="reaction-num">%d</span></button>',
+                    '<button type="button" class="reaction-chip%s" data-reaction="%s" title="%s" aria-label="%s"><img class="reaction-emoji" src="%s" alt="" width="26" height="26" decoding="async"><span class="reaction-num">%d</span></button>',
                     $mine === $key ? ' is-mine' : '',
                     htmlspecialchars($key, ENT_QUOTES, 'UTF-8'),
                     htmlspecialchars($meta['label'], ENT_QUOTES, 'UTF-8'),
@@ -1896,7 +2161,7 @@ function sleek_reaction_bar($cid, $data)
         <div class="reaction-picker" hidden><?php
             foreach ($reactions as $key => $meta) {
                 printf(
-                    '<button type="button" class="reaction-option" data-reaction="%s" title="%s" aria-label="%s"><img src="%s" alt="" width="34" height="34" decoding="async"></button>',
+                    '<button type="button" class="reaction-option" data-reaction="%s" title="%s" aria-label="%s"><img src="%s" alt="" width="36" height="36" decoding="async"></button>',
                     htmlspecialchars($key, ENT_QUOTES, 'UTF-8'),
                     htmlspecialchars($meta['label'], ENT_QUOTES, 'UTF-8'),
                     htmlspecialchars($meta['label'], ENT_QUOTES, 'UTF-8'),
@@ -2006,6 +2271,122 @@ function sleek_comment_total($cid)
     }
 }
 
+function sleek_comment_site_url($url)
+{
+    $url = trim((string) $url);
+    if ($url === '') {
+        return '';
+    }
+    if (strpos($url, '//') === 0) {
+        $url = 'https:' . $url;
+    }
+    if (!preg_match('~^https?://~i', $url)) {
+        return '';
+    }
+    $parts = parse_url($url);
+    if (empty($parts['host'])) {
+        return '';
+    }
+    return $url;
+}
+
+function sleek_comment_author_link($author, $url, $class = '')
+{
+    $name = htmlspecialchars((string) $author, ENT_QUOTES, 'UTF-8');
+    $class = trim((string) $class);
+    $classes = $class !== '' ? $class : '';
+    $safeUrl = sleek_comment_site_url($url);
+    if ($safeUrl === '') {
+        return '<span class="' . htmlspecialchars($classes, ENT_QUOTES, 'UTF-8') . '">' . $name . '</span>';
+    }
+    $host = parse_url($safeUrl, PHP_URL_HOST);
+    $host = strtolower((string) $host);
+    $host = preg_replace('/^www\./i', '', $host);
+    $linkClass = trim($classes . ' comment-site-link');
+    return '<a class="' . htmlspecialchars($linkClass, ENT_QUOTES, 'UTF-8') . '"'
+        . ' href="' . htmlspecialchars($safeUrl, ENT_QUOTES, 'UTF-8') . '"'
+        . ' target="_blank" rel="nofollow ugc noopener noreferrer"'
+        . ' data-site-jump="1" data-site-host="' . htmlspecialchars((string) $host, ENT_QUOTES, 'UTF-8') . '">'
+        . $name . '</a>';
+}
+
+/**
+ * 首页评论：友链好友匹配
+ * 依据 Links 插件中已启用的友链，按站点域名或好友名称匹配。
+ */
+function sleek_home_friend_name_key($name)
+{
+    $name = html_entity_decode(strip_tags((string) $name), ENT_QUOTES, 'UTF-8');
+    $name = preg_replace('/\s+/u', ' ', trim($name));
+    if ($name === '') {
+        return '';
+    }
+    return function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+}
+
+function sleek_home_friend_map()
+{
+    static $map = null;
+    if (is_array($map)) {
+        return $map;
+    }
+    $map = array('hosts' => array(), 'names' => array());
+    $ownHost = '';
+    try {
+        $siteHost = parse_url((string) Helper::options()->siteUrl, PHP_URL_HOST);
+        $ownHost = preg_replace('/^www\./i', '', strtolower((string) $siteHost));
+    } catch (Throwable $e) {
+        $ownHost = '';
+    }
+    try {
+        $db = sleek_db();
+        $rows = $db->fetchAll(
+            $db->select('name', 'url')
+                ->from('table.links')
+                ->where('state = ?', 1)
+        );
+    } catch (Throwable $e) {
+        $rows = array();
+    }
+    foreach ($rows as $row) {
+        $url = isset($row['url']) ? trim((string) $row['url']) : '';
+        if ($url !== '' && strpos($url, '//') === 0) {
+            $url = 'https:' . $url;
+        }
+        $host = $url !== '' ? parse_url($url, PHP_URL_HOST) : '';
+        $host = preg_replace('/^www\./i', '', strtolower((string) $host));
+        // 自己站点不算友链好友
+        if ($host !== '' && $host === $ownHost) {
+            continue;
+        }
+        if ($host !== '') {
+            $map['hosts'][$host] = true;
+        }
+        $nameKey = sleek_home_friend_name_key(isset($row['name']) ? $row['name'] : '');
+        if ($nameKey !== '') {
+            $map['names'][$nameKey] = true;
+        }
+    }
+    return $map;
+}
+
+function sleek_home_is_friend($author, $url, $map = null)
+{
+    if (!is_array($map)) {
+        $map = sleek_home_friend_map();
+    }
+    $safeUrl = sleek_comment_site_url($url);
+    if ($safeUrl !== '') {
+        $host = parse_url($safeUrl, PHP_URL_HOST);
+        $host = preg_replace('/^www\./i', '', strtolower((string) $host));
+        if ($host !== '' && !empty($map['hosts'][$host])) {
+            return true;
+        }
+    }
+    $nameKey = sleek_home_friend_name_key($author);
+    return $nameKey !== '' && !empty($map['names'][$nameKey]);
+}
+
 /**
  * 首页说说下方直接展开的评论楼层
  */
@@ -2019,6 +2400,14 @@ function sleek_home_comments($post, $likes)
     $options = Helper::options();
     $requireMail = (int) $options->commentsRequireMail;
     $requireUrl = (int) $options->commentsRequireUrl;
+    $currentUser = sleek_current_user();
+    $loggedIn = $currentUser && $currentUser->hasLogin();
+    $userName = $loggedIn ? trim((string) $currentUser->screenName) : '';
+    $userMail = $loggedIn ? trim((string) $currentUser->mail) : '';
+    $userUrl = $loggedIn ? trim((string) $currentUser->url) : '';
+    if ($loggedIn && $userName === '') {
+        $userName = trim((string) $currentUser->name);
+    }
     $rows = array();
 
     try {
@@ -2044,10 +2433,16 @@ function sleek_home_comments($post, $likes)
         $parent = (int) $row['parent'];
         $coid = (int) $row['coid'];
         $children[$parent][] = $row;
-        $authors[$coid] = (string) $row['author'];
+        $authors[$coid] = array(
+            'name' => (string) $row['author'],
+            'url' => isset($row['url']) ? trim((string) $row['url']) : '',
+            'authorId' => isset($row['authorId']) ? (int) $row['authorId'] : 0,
+        );
     }
 
-    $renderComment = function ($row, $depth) use (&$renderComment, $children, $authors, $ownerId) {
+    $friendMap = sleek_home_friend_map();
+
+    $renderComment = function ($row, $depth) use (&$renderComment, $children, $authors, $ownerId, $friendMap) {
         $coid = (int) $row['coid'];
         $parent = (int) $row['parent'];
         $author = (string) $row['author'];
@@ -2056,10 +2451,19 @@ function sleek_home_comments($post, $likes)
         $isLongComment = $textLength > 240;
         $avatar = sleek_comment_avatar_url($row['authorId'], $row['ownerId'], $row['mail'], 30);
         $fallbackAvatar = sleek_initial_avatar($author);
-        $replyName = $parent > 0 && isset($authors[$parent]) ? $authors[$parent] : '';
+        $authorUrl = isset($row['url']) ? trim((string) $row['url']) : '';
+        $replyTarget = $parent > 0 && isset($authors[$parent]) ? $authors[$parent] : null;
+        $replyName = $replyTarget ? (string) $replyTarget['name'] : '';
+        $replyUrl = $replyTarget ? (string) $replyTarget['url'] : '';
+        $isOwner = !empty($row['authorId']) && $row['authorId'] == $ownerId;
+        $isFriend = !$isOwner && sleek_home_is_friend($author, $authorUrl, $friendMap);
+        $isVisitorNoSite = !$isOwner && !$isFriend && sleek_comment_site_url($authorUrl) === '';
+        $replyIsOwner = $replyTarget && !empty($replyTarget['authorId']) && $replyTarget['authorId'] == $ownerId;
+        $replyIsFriend = $replyName !== '' && !$replyIsOwner && sleek_home_is_friend($replyName, $replyUrl, $friendMap);
+        $replyIsVisitorNoSite = $replyName !== '' && !$replyIsOwner && !$replyIsFriend && sleek_comment_site_url($replyUrl) === '';
         $classes = 'qzone-comment' . ($depth > 0 ? ' is-reply' : '');
         ?>
-        <div class="<?php echo $classes; ?>" id="home-comment-<?php echo $coid; ?>" data-coid="<?php echo $coid; ?>">
+        <div class="<?php echo $classes; ?>" id="home-comment-<?php echo $coid; ?>" data-coid="<?php echo $coid; ?>" data-parent="<?php echo $parent; ?>">
             <img class="qzone-avatar"
                  src="<?php echo htmlspecialchars($avatar, ENT_QUOTES, 'UTF-8'); ?>"
                  alt="" width="<?php echo $depth > 0 ? 26 : 30; ?>" height="<?php echo $depth > 0 ? 26 : 30; ?>"
@@ -2068,17 +2472,26 @@ function sleek_home_comments($post, $likes)
                  onerror="this.onerror=null;this.src='<?php echo htmlspecialchars($fallbackAvatar, ENT_QUOTES, 'UTF-8'); ?>'">
             <div class="qzone-body">
                 <div class="qzone-head">
-                    <span class="qzone-name"><?php echo htmlspecialchars($author, ENT_QUOTES, 'UTF-8'); ?></span>
-                    <?php if (!empty($row['authorId']) && $row['authorId'] == $ownerId): ?>
+                    <?php echo sleek_comment_author_link($author, $authorUrl, 'qzone-name'); ?>
+                    <?php if ($isFriend): ?>
+                        <span class="qzone-friend" title="友链好友"><?php _e('好友'); ?></span>
+                    <?php elseif (!$isOwner): ?>
+                        <?php if ($isVisitorNoSite): ?>
+                            <span class="qzone-guest is-visitor" title="访客"><?php _e('访客'); ?></span>
+                        <?php else: ?>
+                            <span class="qzone-guest" title="新朋友"><?php _e('新朋友'); ?></span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                    <?php if ($isOwner): ?>
                         <span class="qzone-owner"><?php _e('博主'); ?></span>
                     <?php endif; ?>
                 </div>
                 <div class="qzone-text">
                     <span class="qzone-text-main<?php echo $isLongComment ? ' is-clamped' : ''; ?>">
                     <?php if ($replyName !== ''): ?>
-                        <span class="qzone-reply-to"><?php _e('回复'); ?> <b><?php echo htmlspecialchars($replyName, ENT_QUOTES, 'UTF-8'); ?></b>：</span>
+                        <span class="qzone-reply-to"><?php _e('回复'); ?> <span class="qzone-reply-person"><b><?php echo sleek_comment_author_link($replyName, $replyUrl, 'qzone-reply-author'); ?></b><?php if ($replyIsFriend): ?><span class="qzone-friend" title="友链好友"><?php _e('好友'); ?></span><?php elseif (!$replyIsOwner): ?><?php if ($replyIsVisitorNoSite): ?><span class="qzone-guest is-visitor" title="访客"><?php _e('访客'); ?></span><?php else: ?><span class="qzone-guest" title="新朋友"><?php _e('新朋友'); ?></span><?php endif; ?><?php endif; ?>：</span></span>
                     <?php endif; ?>
-                    <?php echo htmlspecialchars($text !== '' ? $text : '（无文字内容）', ENT_QUOTES, 'UTF-8'); ?>
+                    <?php echo sleek_format_comment_plain($text !== '' ? $text : '（无文字内容）'); ?>
                     </span>
                 </div>
                 <?php if ($isLongComment): ?>
@@ -2088,7 +2501,9 @@ function sleek_home_comments($post, $likes)
                     <time class="qzone-time" datetime="<?php echo date('c', (int) $row['created']); ?>"><?php echo date('n月j日 H:i', (int) $row['created']); ?></time>
                     <button type="button" class="qzone-reply"
                         data-reply-to="<?php echo $coid; ?>"
-                        data-reply-name="<?php echo htmlspecialchars($author, ENT_QUOTES, 'UTF-8'); ?>"><?php _e('回复'); ?></button>
+                        data-reply-name="<?php echo htmlspecialchars($author, ENT_QUOTES, 'UTF-8'); ?>"
+                        data-reply-url="<?php echo htmlspecialchars(sleek_comment_site_url($authorUrl), ENT_QUOTES, 'UTF-8'); ?>"
+                        data-reply-tag="<?php echo $isOwner ? 'owner' : ($isFriend ? 'friend' : 'guest'); ?>"><?php _e('回复'); ?></button>
                 </div>
             </div>
         </div>
@@ -2108,6 +2523,23 @@ function sleek_home_comments($post, $likes)
             $topLevel[] = $row;
         }
     }
+
+    $commentToken = '';
+    try {
+        if (class_exists('\Widget\Security')) {
+            $commentToken = (string) \Widget\Security::alloc()->getToken($permalink);
+        }
+    } catch (Throwable $e) {
+        $commentToken = '';
+    }
+    $userIsOwner = $loggedIn && isset($currentUser->uid) && (int) $currentUser->uid === $ownerId;
+    $userAvatar = $loggedIn ? sleek_comment_avatar_url((int) $currentUser->uid, $ownerId, $userMail, 30) : '';
+    $gravatarMirror = trim((string) sleek_option('gravatarMirror', 'https://cravatar.cn/avatar/'));
+    if ($gravatarMirror === '') {
+        $gravatarMirror = 'https://cravatar.cn/avatar/';
+    }
+    $friendHostsJson = (string) json_encode(array_keys($friendMap['hosts']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $friendNamesJson = (string) json_encode(array_keys($friendMap['names']), JSON_UNESCAPED_UNICODE);
     ?>
     <div class="home-comments qzone-comments<?php echo ($likes['count'] > 0 || !empty($topLevel)) ? '' : ' is-empty'; ?>"
          id="home-comments-<?php echo $cid; ?>"
@@ -2117,6 +2549,9 @@ function sleek_home_comments($post, $likes)
          data-require-mail="<?php echo $requireMail; ?>"
          data-require-url="<?php echo $requireUrl; ?>"
          data-default-avatar="<?php echo htmlspecialchars(sleek_theme_url('assets/img/avatar.svg'), ENT_QUOTES, 'UTF-8'); ?>"
+         data-gravatar-mirror="<?php echo htmlspecialchars($gravatarMirror, ENT_QUOTES, 'UTF-8'); ?>"
+         data-friend-hosts="<?php echo htmlspecialchars($friendHostsJson, ENT_QUOTES, 'UTF-8'); ?>"
+         data-friend-names="<?php echo htmlspecialchars($friendNamesJson, ENT_QUOTES, 'UTF-8'); ?>"
          data-loaded="1"
          data-count="<?php echo $count; ?>"
          data-parent="0"
@@ -2138,11 +2573,24 @@ function sleek_home_comments($post, $likes)
                 <form class="home-comment-form qzone-form"
                       method="post"
                       action="<?php echo htmlspecialchars($commentUrl, ENT_QUOTES, 'UTF-8'); ?>"
-                      data-cid="<?php echo $cid; ?>">
+                      data-cid="<?php echo $cid; ?>"
+                      data-logged-in="<?php echo $loggedIn ? '1' : '0'; ?>"
+                      data-user-name="<?php echo htmlspecialchars($userName, ENT_QUOTES, 'UTF-8'); ?>"
+                      data-user-mail="<?php echo htmlspecialchars($userMail, ENT_QUOTES, 'UTF-8'); ?>"
+                      data-user-url="<?php echo htmlspecialchars($userUrl, ENT_QUOTES, 'UTF-8'); ?>"
+                      data-user-owner="<?php echo $userIsOwner ? '1' : '0'; ?>"
+                      data-user-avatar="<?php echo htmlspecialchars($userAvatar, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="_" value="<?php echo htmlspecialchars($commentToken, ENT_QUOTES, 'UTF-8'); ?>">
                     <div class="reply-hint" hidden>
                         <span class="reply-hint-text"></span>
                         <button type="button" class="reply-cancel"><?php _e('取消回复'); ?></button>
                     </div>
+                    <?php if ($loggedIn): ?>
+                        <p class="qzone-logged-in">
+                            <span><?php _e('登录身份'); ?>：<a href="<?php echo htmlspecialchars((string) $options->profileUrl(), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($userName, ENT_QUOTES, 'UTF-8'); ?></a></span>
+                            <a class="qzone-logout" href="<?php echo htmlspecialchars((string) $options->logoutUrl(), ENT_QUOTES, 'UTF-8'); ?>"><?php _e('退出'); ?></a>
+                        </p>
+                    <?php endif; ?>
                     <div class="qzone-compose">
                         <input type="text" name="text" placeholder="<?php echo htmlspecialchars($count > 0 ? '我也说一句' : '还没有评论，来坐个沙发。', ENT_QUOTES, 'UTF-8'); ?>" autocomplete="off">
                         <button type="button" class="qzone-emoji" data-emoji-toggle aria-label="<?php _e('表情'); ?>" aria-expanded="false"><?php sleek_icon('smile'); ?></button>
@@ -2150,20 +2598,22 @@ function sleek_home_comments($post, $likes)
                             <?php sleek_icon('send'); ?>
                         </button>
                     </div>
-                    <div class="qzone-fields">
-                        <label class="qzone-field">
-                            <span><?php _e('称呼'); ?></span>
-                            <input type="text" name="author" placeholder="<?php _e('怎么称呼你'); ?>" autocomplete="nickname">
-                        </label>
-                        <label class="qzone-field">
-                            <span><?php _e('邮箱'); ?><?php echo $requireMail ? ' *' : ''; ?></span>
-                            <input type="email" name="mail" placeholder="name@example.com" autocomplete="email">
-                        </label>
-                        <label class="qzone-field">
-                            <span><?php _e('网站'); ?><?php echo $requireUrl ? ' *' : ''; ?></span>
-                            <input type="url" name="url" placeholder="https://" autocomplete="url">
-                        </label>
-                    </div>
+                    <?php if (!$loggedIn): ?>
+                        <div class="qzone-fields">
+                            <label class="qzone-field">
+                                <span><?php _e('称呼'); ?></span>
+                                <input type="text" name="author" placeholder="<?php _e('怎么称呼你'); ?>" autocomplete="nickname">
+                            </label>
+                            <label class="qzone-field">
+                                <span><?php _e('邮箱'); ?><?php echo $requireMail ? ' *' : ''; ?></span>
+                                <input type="email" name="mail" placeholder="name@example.com" autocomplete="email">
+                            </label>
+                            <label class="qzone-field">
+                                <span><?php _e('网站'); ?><?php echo $requireUrl ? ' *' : ''; ?></span>
+                                <input type="url" name="url" placeholder="https://" autocomplete="url">
+                            </label>
+                        </div>
+                    <?php endif; ?>
                     <p class="comment-notice" hidden></p>
                 </form>
             <?php else: ?>
@@ -2177,6 +2627,105 @@ function sleek_home_comments($post, $likes)
 /* -------------------------------------------------------------------------
  * 列表卡片
  * ---------------------------------------------------------------------- */
+
+function sleek_post_origin($post): string
+{
+    $source = '';
+    try {
+        if (isset($post->fields) && isset($post->fields->sleek_source)) {
+            $source = trim((string) $post->fields->sleek_source);
+        }
+    } catch (Throwable $e) {
+        $source = '';
+    }
+
+    if ($source === 'wechat') {
+        $label = '发布自微信';
+        $svg = '<svg class="shuo-origin-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9.4 4.2C4.9 4.2 1.3 7.2 1.3 10.8c0 2 1.1 3.8 2.8 5l-.7 2.2 2.5-1.3c1 .3 2 .5 3.1.5.3 0 .6 0 .9-.1-.2-.6-.3-1.2-.3-1.8 0-3.7 3.6-6.7 8.1-6.7.3 0 .6 0 .9.1-.8-2.7-4.1-4.5-9.2-4.5zm-2.8 3.8a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm5.6 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/><path fill="currentColor" d="M22.7 15.2c0-3-3-5.4-6.7-5.4s-6.7 2.4-6.7 5.4 3 5.4 6.7 5.4c.8 0 1.5-.1 2.2-.3l2.1 1.1-.6-1.8c1.8-1 3-2.6 3-4.4zm-8.9-1.7a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zm4.4 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z"/></svg>';
+    } elseif ($source === 'mobile') {
+        $label = '发布自手机端';
+        $svg = '<svg class="shuo-origin-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.2 18.2h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    } else {
+        return '';
+    }
+
+    return '<span class="shuo-origin shuo-origin-' . htmlspecialchars($source, ENT_QUOTES, 'UTF-8') . '">' . $svg . '<span>' . $label . '</span></span>';
+}
+
+function sleek_post_wx_meta($post): ?array
+{
+    $raw = isset($post->content) ? (string) $post->content : '';
+    if (strpos($raw, 'wx-share-card') === false) {
+        return null;
+    }
+    $account = '';
+    if (preg_match('/<div\b[^>]*class="[^"]*\bwx-share-card\b[^"]*"[^>]*>/i', $raw, $tag)
+        && preg_match('/\bdata-wx-account="([^"]*)"/i', $tag[0], $m)) {
+        $account = trim(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'));
+    }
+
+    return array('account' => $account);
+}
+
+function sleek_wx_source_html($account): string
+{
+    $account = trim((string) $account);
+    $svg = '<svg class="shuo-wx-source-icon" viewBox="0 0 300 300" aria-hidden="true" focusable="false"><path fill="currentColor" d="M224.25,37.44C232.03,44.62,237.83,52.8,243,62c-3.15,1.57-6.01,.08-9.25-.81c-35.6-9.22-70.22-3.67-101.84,14.6C101.68,94.4,82.43,123.92,74,158c-.65,2.34-1.32,4.67-2,7c-14.3-13-24.1-36.01-25.12-55.3c-.77-24.95,4.27-47.04,21.56-65.89c1.84-1.95,3.7-3.88,5.56-5.81c.65-.72,1.29-1.44,1.96-2.18C115.79-7.31,183.69,2.29,224.25,37.44Z"/><path fill="currentColor" d="M202.31,80.69c1.1,0,2.19,.01,3.31,.01c24.05,.36,47.39,9.32,64.6,26.37c20.77,21.51,27.37,47.23,27.05,76.56c-.75,29.2-15.35,53.45-35.51,73.61C251.28,267.1,236.29,276.08,222,279c-.99-.33-1.98-.66-3-1c.62-.74,1.23-1.48,1.87-2.25C232.06,261.98,239.2,247.04,244,230c.34-1.15,.68-2.3,1.03-3.48c7.23-29.07,.85-60.98-14.03-86.52c-14.49-23.37-34.75-39.48-60.14-49.77C168,89,168,89,165,87c1.91-.64,3.83-1.26,5.75-1.87c1.07-.35,2.13-.7,3.23-1.06c9.31-2.67,18.69-3.44,28.33-3.38Z"/><path fill="currentColor" d="M20,120c.66,.33,1.32,.66,2,1c.64,2.52,1.18,5.01,1.69,7.56C27.92,147.89,37.88,166.28,51,181c.71,.84,1.42,1.68,2.14,2.54c6.73,7.82,14.4,14.55,22.99,20.27c3.16,2.41,3.8,3.45,4.87,7.19c-.14,2.66-.14,2.66-.69,5.5c-.19,1.05-.39,2.09-.6,3.17c-.72,3.38-1.52,6.73-2.33,10.08C76.2,234.68,75.7,238.95,76,244c2.04,.77,2.04,.77,5,1c2.63-1.33,4.89-2.67,7.31-4.31c1.42-.92,2.83-1.85,4.25-2.77c.36-.24,.36-.24,2.2-1.45c3.67-2.41,7.39-4.72,11.12-7.03c.68-.43,1.36-.86,2.07-1.3c7.29-4.57,12.11-4.76,20.46-3.15c6.92,1.18,13.7,1.35,20.72,1.32c1.27,0,2.54-.01,3.85-.01c24.95-.31,45.63-7.92,67.02-20.3c1.15,14.12-5.35,27.01-12,39c-.26,.49-.26,.49-1.58,2.96c-12.01,20.73-33.82,33.77-56.33,40.23c-30.49,7.97-66.29,3.72-93.65-12.25C30.19,259.87,12.1,233.53,4.78,203.8C-1.35,173.83,4.65,147.69,19,121c.33-.33,.66-.66,1-1Z"/></svg>';
+    $html = '<span class="shuo-wx-source">' . $svg . '<span class="shuo-wx-source-kind">公众号</span>';
+    if ($account !== '') {
+        $html .= '<span class="shuo-wx-dot"> · </span><span class="shuo-wx-source-account">' . htmlspecialchars($account, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+
+    return $html . '</span>';
+}
+
+/** 识别正文里来自抖音或哔哩哔哩的内容 */
+function sleek_post_platform($post): ?string
+{
+    $content = isset($post->content) ? (string) $post->content : '';
+    if ($content === '') {
+        return null;
+    }
+
+    $douyinPos = null;
+    if (preg_match('#douyin-card|data-douyin-url|(?:https?:)?//(?:[^\s<>"\']*\.)?douyin\.com|iesdouyin\.com#i', $content, $m, PREG_OFFSET_CAPTURE)) {
+        $douyinPos = $m[0][1];
+    }
+
+    $biliPos = null;
+    if (preg_match('#bili-player|bili-card|data-bili-|(?:https?:)?//(?:[^\s<>"\']*\.)?bilibili\.com/video|b23\.tv|bili2233\.cn#i', $content, $m, PREG_OFFSET_CAPTURE)) {
+        $biliPos = $m[0][1];
+    }
+
+    if ($douyinPos !== null && ($biliPos === null || $douyinPos <= $biliPos)) {
+        return 'douyin';
+    }
+
+    if ($biliPos !== null) {
+        return 'bilibili';
+    }
+
+    return null;
+}
+
+/** 来源行：平台图标 + 平台名 */
+function sleek_platform_source_html($platform): string
+{
+    if ($platform === 'douyin') {
+        $svg = '<svg class="shuo-platform-source-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.7 3.4c.5 2.2 2 3.7 4.3 4v2.6c-1.6 0-3-.4-4.3-1.2v5.4c0 3.1-2.2 5.1-5.1 5.1-2.7 0-5-2-5-4.7s2.2-4.7 5-4.7c.3 0 .6 0 .9.1v2.8c-.3-.1-.6-.2-.9-.2-1.3 0-2.2.8-2.2 2s.9 2 2.2 2c1.4 0 2.3-.9 2.3-2.7V3.4h2.8Z"/></svg>';
+        $name = '抖音';
+        $class = 'shuo-platform-douyin';
+    } elseif ($platform === 'bilibili') {
+        $svg = '<svg class="shuo-platform-source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.6" width="18" height="12.4" rx="3"/><path d="M7.2 3.6 10 6.5M16.8 3.6 14 6.5M8.6 11.6v2.2M15.4 11.6v2.2"/></svg>';
+        $name = '哔哩哔哩';
+        $class = 'shuo-platform-bilibili';
+    } else {
+        return '';
+    }
+
+    return '<span class="shuo-platform-source ' . $class . '">' . $svg
+        . '<span class="shuo-platform-source-name">' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '</span></span>';
+}
 
 function sleek_post_card($post)
 {
@@ -2211,20 +2760,28 @@ function sleek_post_card($post)
         ? trim(strip_tags((string) $post->fields->sleek_summary))
         : '';
 
-    $images = sleek_images($excerptSource, 50);
+    $gallerySource = preg_replace('/<div\b[^>]*class="[^"]*\bwx-live-card\b[^"]*"[^>]*>.*?<\/div>/is', '', $excerptSource);
+    $hasLiveCard = $gallerySource !== $excerptSource;
+    $gallerySourceNoShare = preg_replace('/<div\b[^>]*class="[^"]*\bwx-share-card\b[^"]*"[^>]*>.*?<\/div>/is', '', $gallerySource);
+    $hasShareCard = $gallerySourceNoShare !== $gallerySource;
+    $gallerySource = $gallerySourceNoShare;
+    $images = sleek_images($gallerySource, 50);
     $cover = sleek_cover($post, $excerptSource);
+    /* B 站卡片取不到封面时，用文章封面顶上（替换掉默认图） */
+    $rawContent = sleek_bili_card_cover($rawContent, $cover);
+    $excerptSource = sleek_bili_card_cover($excerptSource, $cover);
 
-    if ($cover !== '' && !in_array($cover, $images, true)) {
+    if ($cover !== '' && !$hasLiveCard && !$hasShareCard && !in_array($cover, $images, true)) {
         array_unshift($images, $cover);
     }
 
     $images = array_slice(array_values(array_unique($images)), 0, 50);
     $imageCount = count($images);
-    $sleekVideos = sleek_videos($excerptSource, 1);
+    $sleekVideos = sleek_videos($gallerySource, 1);
     $sleekVideo = !empty($sleekVideos) ? $sleekVideos[0] : null;
     $sleekBiliHTML = '';
 
-    if (preg_match('/<span\b[^>]*class="[^"]*\bbili-player\b[^"]*"[^>]*>.*?<iframe\b.*?<\/iframe>.*?<\/span>\s*<\/span>/is', $rawContent, $sleekBiliMatch)) {
+    if (preg_match('/<span\b[^>]*class="[^"]*\bbili-player\b[^"]*"[^>]*>.*?<(?:iframe|video)\b.*?<\/(?:iframe|video)>.*?<\/span>\s*<\/span>/is', $rawContent, $sleekBiliMatch)) {
         $sleekBiliHTML = $sleekBiliMatch[0];
     }
 
@@ -2251,14 +2808,12 @@ function sleek_post_card($post)
     $category = !empty($post->categories) ? $post->categories[0] : null;
     $categoryName = $category ? (string) $category['name'] : $siteTitle;
     $categoryUrl = $category ? (string) $category['permalink'] : '';
-    $postTitle = trim((string) $post->title);
+    $postTitle = sleek_normalize_live_title(trim((string) $post->title));
+    $sleekOrigin = sleek_post_origin($post);
+    $sleekWxMeta = sleek_post_wx_meta($post);
+    $sleekPlatform = $sleekWxMeta === null ? sleek_post_platform($post) : null;
     ?>
     <article class="feed-item shuo-item" id="post-<?php echo (int) $post->cid; ?>">
-<?php if ($excerptTruncated && !sleek_is_sticky($post->cid)): ?>
-<span class="shuo-long-badge" title="<?php _e('长图文'); ?>">
-<span><?php _e('图文'); ?></span>
-</span>
-<?php endif; ?>
 <?php if (sleek_is_sticky($post->cid)): ?>
 <span class="shuo-sticky-badge" role="img" aria-label="<?php _e('置顶'); ?>" title="<?php _e('置顶'); ?>">
             <svg class="sticky-stamp" viewBox="0 0 76 76" aria-hidden="true" focusable="false">
@@ -2280,7 +2835,7 @@ function sleek_post_card($post)
         </span>
 <?php endif; ?>
         <a class="shuo-avatar" href="<?php echo htmlspecialchars($siteUrl, ENT_QUOTES, 'UTF-8'); ?>" title="<?php echo htmlspecialchars($authorName, ENT_QUOTES, 'UTF-8'); ?>">
-            <img src="<?php echo htmlspecialchars($authorAvatar, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($authorName, ENT_QUOTES, 'UTF-8'); ?>" width="48" height="48" loading="lazy" onerror="this.remove()">
+            <img src="<?php echo htmlspecialchars($authorAvatar, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($authorName, ENT_QUOTES, 'UTF-8'); ?>" width="48" height="48" decoding="async">
         </a>
         <div class="shuo-main">
             <div class="shuo-head">
@@ -2290,12 +2845,18 @@ function sleek_post_card($post)
                 </a>
                 <?php if ($authorIsOwner): ?><span class="shuo-author-badge"><?php _e('博主'); ?></span><?php endif; ?>
                 </div>
-                <time class="shuo-date" datetime="<?php echo htmlspecialchars($iso, ENT_QUOTES, 'UTF-8'); ?>" title="<?php echo htmlspecialchars($fullTime, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8'); ?></time>
+                <div class="shuo-date-row">
+                    <time class="shuo-date" datetime="<?php echo htmlspecialchars($iso, ENT_QUOTES, 'UTF-8'); ?>" title="<?php echo htmlspecialchars($fullTime, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8'); ?></time>
+                    <?php if ($sleekOrigin !== ''): ?><?php echo $sleekOrigin; ?><?php endif; ?>
+                    <?php if ($excerptTruncated && !sleek_is_sticky($post->cid)): ?>
+                        <span class="shuo-long-badge" title="<?php _e('长图文'); ?>"><span><?php _e('图文'); ?></span></span>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <?php if ($excerptTruncated): ?>
                 <?php if ($summaryText !== ''): ?>
-                    <p class="shuo-text shuo-summary"><?php echo nl2br(htmlspecialchars($summaryText, ENT_QUOTES, 'UTF-8')); ?></p>
+                    <p class="shuo-text shuo-summary"><?php echo sleek_format_plain_text_with_emoji($summaryText, true); ?></p>
                 <?php endif; ?>
                 <?php $linkThumb = $cover !== '' ? $cover : sleek_theme_url('assets/img/article-default.png'); ?>
                 <a class="shuo-link-card" href="<?php echo htmlspecialchars($permalink, ENT_QUOTES, 'UTF-8'); ?>" aria-label="<?php _e('继续阅读'); ?>：<?php echo htmlspecialchars($postTitle, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2303,7 +2864,7 @@ function sleek_post_card($post)
                         <img src="<?php echo htmlspecialchars($linkThumb, ENT_QUOTES, 'UTF-8'); ?>" alt="" loading="lazy" onerror="this.onerror=null;this.src='<?php echo htmlspecialchars(sleek_theme_url('assets/img/article-default.png'), ENT_QUOTES, 'UTF-8'); ?>'">
                     </span>
                     <span class="shuo-link-main">
-                        <span class="shuo-link-excerpt"><?php echo htmlspecialchars($excerpt, ENT_QUOTES, 'UTF-8'); ?></span>
+                        <span class="shuo-link-excerpt"><?php echo sleek_format_plain_text_with_emoji($excerpt); ?></span>
                         <span class="shuo-link-more"><?php _e('继续阅读'); ?><?php sleek_icon('arrow-right'); ?></span>
                     </span>
                 </a>
@@ -2314,7 +2875,7 @@ function sleek_post_card($post)
                 <?php if ($sleekRichHtml !== ''): ?>
                     <div class="shuo-text is-rich"><?php echo $sleekRichHtml; ?></div>
                 <?php elseif ($excerpt !== ''): ?>
-                    <div class="shuo-text"><?php echo htmlspecialchars($excerpt, ENT_QUOTES, 'UTF-8'); ?></div>
+                    <div class="shuo-text"><?php echo sleek_format_plain_text_with_emoji($excerpt); ?></div>
                 <?php endif; ?>
             <?php endif; ?>
             <?php if ($musicHTML !== ''): ?>
@@ -2360,11 +2921,15 @@ function sleek_post_card($post)
 
             <div class="shuo-meta">
                 <div class="shuo-meta-info">
-                <?php if ($postTitle !== ''): ?>
+                <?php if ($postTitle !== '' && $sleekWxMeta === null): ?>
                     <a class="shuo-title" href="<?php echo htmlspecialchars($permalink, ENT_QUOTES, 'UTF-8'); ?>" title="<?php echo htmlspecialchars($postTitle, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($postTitle, ENT_QUOTES, 'UTF-8'); ?></a>
                 <?php endif; ?>
                 <span class="shuo-source"><?php _e('来自'); ?>
-                    <?php if ($categoryUrl !== ''): ?>
+                    <?php if ($sleekWxMeta !== null): ?>
+                        <?php echo sleek_wx_source_html(''); ?>
+                    <?php elseif ($sleekPlatform !== null): ?>
+                        <?php echo sleek_platform_source_html($sleekPlatform); ?>
+                    <?php elseif ($categoryUrl !== ''): ?>
                         <a href="<?php echo htmlspecialchars($categoryUrl, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($categoryName, ENT_QUOTES, 'UTF-8'); ?></a>
                     <?php else: ?>
                         <?php echo htmlspecialchars($categoryName, ENT_QUOTES, 'UTF-8'); ?>
@@ -2532,7 +3097,7 @@ function sleek_album_images()
         }
 
         $postUrl = sleek_post_url($row['cid'], $row['slug']);
-        $postTitle = trim((string) $row['title']);
+        $postTitle = sleek_normalize_live_title(trim((string) $row['title']));
 
         foreach ($images as $image) {
             $image = trim((string) $image);
@@ -2564,4 +3129,24 @@ function sleek_album_images()
     }
 
     return $cache;
+}
+
+/**
+ * 取列表页下一页地址，供滚动加载使用（前台不再输出分页条）。
+ */
+function sleek_feed_next_url($archive)
+{
+    if (!is_object($archive) || !method_exists($archive, 'pageNav')) {
+        return '';
+    }
+
+    ob_start();
+    $archive->pageNav('上一页', '下一页');
+    $nav = ob_get_clean();
+
+    if (preg_match('/<li[^>]*class=["\'][^"\']*\bnext\b[^"\']*["\'][^>]*>\s*<a[^>]*href=["\']([^"\']+)["\']/i', $nav, $m)) {
+        return html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    return '';
 }
