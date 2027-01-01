@@ -935,3 +935,82 @@ html:not([data-color="simplecatch"]) body .floating-actions .floating-publish:ho
 html:not([data-color="simplecatch"]) body .mini-player-progress-fill {
     background: linear-gradient(90deg, var(--accent), var(--accent-strong)) !important;
 }
+
+/* ==========================================================================
+   背景色阶体系（浅色）：画布 → 侧栏 → 凹面 → 纸面，四级有序递进
+   简灰保持原值不变；暗色沿用原有由深到浅的梯度。
+   ========================================================================== */
+html:not(.dark):not([data-color="simplecatch"])[data-color="default"] {
+    --bg: #deeaf2 !important;
+    --paper: #f8fbfd !important;
+    --card: #f8fbfd !important;
+    --card-2: #eff4f7 !important;
+    --rail-bg: #e7eff4;
+    --rail-card: #f8fbfd;
+    --rail-pop-bg: #f8fbfd;
+    --rail-pop-head: #f5f7f9;
+    --rail-pop-foot: #f7f9fa;
+}
+html:not(.dark):not([data-color="simplecatch"])[data-color="pine"] {
+    --bg: #e7ece4 !important;
+    --paper: #f8faf7 !important;
+    --card: #f8faf7 !important;
+    --card-2: #f2f4f1 !important;
+    --rail-bg: #edf0eb;
+    --rail-card: #f8faf7;
+    --rail-pop-bg: #f8faf7;
+    --rail-pop-head: #f7f8f6;
+    --rail-pop-foot: #f8f9f8;
+}
+html:not(.dark):not([data-color="simplecatch"])[data-color="amber"] {
+    --bg: #f2ecde !important;
+    --paper: #fbf8f1 !important;
+    --card: #fbf8f1 !important;
+    --card-2: #f7f4ef !important;
+    --rail-bg: #f4f0e7;
+    --rail-card: #fbf8f1;
+    --rail-pop-bg: #fbf8f1;
+    --rail-pop-head: #f9f8f5;
+    --rail-pop-foot: #faf9f7;
+}
+html:not(.dark):not([data-color="simplecatch"])[data-color="crimson"] {
+    --bg: #efe7e1 !important;
+    --paper: #fbf8f6 !important;
+    --card: #fbf8f6 !important;
+    --card-2: #f5f2f0 !important;
+    --rail-bg: #f2ede9;
+    --rail-card: #fbf8f6;
+    --rail-pop-bg: #fbf8f6;
+    --rail-pop-head: #f8f7f5;
+    --rail-pop-foot: #f9f8f7;
+}
+html:not(.dark):not([data-color="simplecatch"])[data-color="indigo"] {
+    --bg: #e1e4ef !important;
+    --paper: #f8f9fc !important;
+    --card: #f8f9fc !important;
+    --card-2: #f0f1f6 !important;
+    --rail-bg: #e9ebf2;
+    --rail-card: #f8f9fc;
+    --rail-pop-bg: #f8f9fc;
+    --rail-pop-head: #f5f6f8;
+    --rail-pop-foot: #f7f8f9;
+}
+
+/* 局部原为固定暖灰/中灰的背景，收拢到同一色阶变量（简灰不改） */
+html:not([data-color="simplecatch"]) body .home-comments-inner,
+html:not([data-color="simplecatch"]) body .home-comments.qzone-comments .home-comments-inner:has(.home-comment-form.is-visible) {
+    background: var(--card-2) !important;
+}
+html.dark:not([data-color="simplecatch"]) body .home-comments-inner,
+html.dark:not([data-color="simplecatch"]) body .home-comments.qzone-comments .home-comments-inner:has(.home-comment-form.is-visible) {
+    background: rgba(255, 255, 255, 0.045) !important;
+}
+html:not([data-color="simplecatch"]) body .wx-share-card { --wx-card-bg: var(--card-2); }
+html:not([data-color="simplecatch"]) body .top-nav-logo.is-current { background: var(--accent-soft-solid) !important; }
+html:not([data-color="simplecatch"]) body .drawer-btn { background: var(--card-2) !important; }
+html:not([data-color="simplecatch"]) body .home-comments.qzone-comments:not(:has(.qzone-comment)):not(:has(.qzone-form.is-active)):not(:has(.qzone-form.is-visible)) .home-comments-inner {
+    background: var(--card-2) !important;
+}
+html.dark:not([data-color="simplecatch"]) body .home-comments.qzone-comments:not(:has(.qzone-comment)):not(:has(.qzone-form.is-active)):not(:has(.qzone-form.is-visible)) .home-comments-inner {
+    background: rgba(255, 255, 255, 0.045) !important;
+}

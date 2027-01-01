@@ -94,7 +94,7 @@ require_once __DIR__ . '/publish-modal.php';
 <script src="<?php echo sleek_theme_url('assets/js/avatar.js'); ?>?v=3.5.8"></script>
 <script src="<?php echo sleek_theme_url('assets/js/status.js'); ?>?v=3.5.2"></script>
 <script src="<?php echo sleek_theme_url('assets/js/main.js'); ?>?v=3.4.185"></script>
-<script src="<?php echo sleek_theme_url('assets/js/live-photo.js'); ?>?v=1.0.1"></script>
+<script src="<?php echo sleek_theme_url('assets/js/live-photo.js'); ?>?v=1.0.3"></script>
 <script src="<?php echo sleek_theme_url('assets/js/mini-player.js'); ?>?v=1.4.2"></script>
 <script src="<?php echo sleek_theme_url('assets/js/mobile-video.js'); ?>?v=1.3.2"></script>
 <script src="<?php echo sleek_theme_url('assets/js/mobile-ui.js'); ?>?v=1.0.0"></script>

@@ -146,11 +146,21 @@ function sleek_publish_live_block(string $image, string $video): string
     $img = htmlspecialchars($image, ENT_QUOTES, 'UTF-8');
     $vid = htmlspecialchars($video, ENT_QUOTES, 'UTF-8');
 
-    return '<div class="wx-live-card" data-wx-live tabindex="0" role="button" aria-label="实况图，悬停或长按播放">'
+    return '<div class="wx-live-card" data-wx-live tabindex="0" role="button" aria-label="实况图，悬停或长按播放，默认静音">'
         . '<img class="wx-live-poster" src="' . $img . '" alt="实况图封面" loading="lazy" decoding="async">'
-        . '<video class="wx-live-video" src="' . $vid . '" poster="' . $img . '" muted loop playsinline webkit-playsinline preload="none" data-no-mini="1" data-no-mobile-feed="1"></video>'
+        . '<video class="wx-live-video" src="' . $vid . '" poster="' . $img . '" loop muted playsinline webkit-playsinline preload="none" data-no-mini="1" data-no-mobile-feed="1"></video>'
         . '<span class="wx-live-badge"><i class="wx-live-ring"></i>实况</span>'
         . '<span class="wx-live-cue"><span class="wx-live-cue-hover">悬停播放</span><span class="wx-live-cue-press">长按播放</span></span>'
+        . '<button type="button" class="wx-live-sound" aria-label="打开声音" aria-pressed="false" title="打开声音">'
+        . '<svg class="wx-live-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        . '<path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" fill="currentColor" stroke="none"/>'
+        . '<path d="M15 9.2a4.2 4.2 0 0 1 0 5.6M17.7 6.6a8 8 0 0 1 0 10.8"/>'
+        . '</svg>'
+        . '<svg class="wx-live-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        . '<path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z" fill="currentColor" stroke="none"/>'
+        . '<path d="M16.2 9.2l4.6 5.6M20.8 9.2l-4.6 5.6"/>'
+        . '</svg>'
+        . '</button>'
         . '<span class="wx-live-progress"><i></i></span>'
         . '</div>';
 }
@@ -625,7 +635,13 @@ function sleek_publish_cleanup_chunks(): void
             continue;
         }
         $dir = $base . '/' . $entry;
-        if (!is_dir($dir) || @filemtime($dir) > time() - 86400) {
+        if (!is_dir($dir)) {
+            if (substr($entry, -12) === '.result.json' && @filemtime($dir) < time() - 86400) {
+                @unlink($dir);
+            }
+            continue;
+        }
+        if (@filemtime($dir) > time() - 86400) {
             continue;
         }
         foreach ((array) @glob($dir . '/*') as $part) {
@@ -948,8 +964,17 @@ function sleek_publish_rm_chunk_dir(string $dir): void
     @rmdir($dir);
 }
 
+function sleek_publish_chunk_cache_result(string $id, array $result): void
+{
+    $file = sleek_publish_chunk_root() . '/' . $id . '.result.json';
+    @file_put_contents($file, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+    @touch($file);
+}
+
 function sleek_publish_upload_chunk(): array
 {
+    @ignore_user_abort(true);
+    @set_time_limit(120);
     $id = (string) ($_POST['upload_id'] ?? '');
     if (!preg_match('/^[a-f0-9]{16,48}$/', $id)) {
         throw new RuntimeException('上传会话无效，请重新选择文件。');
@@ -966,6 +991,15 @@ function sleek_publish_upload_chunk(): array
     $index = (int) ($_POST['index'] ?? -1);
     if ($chunks < 1 || $chunks > 400 || $index < 0 || $index >= $chunks) {
         throw new RuntimeException($label . '分片参数不正确。');
+    }
+
+    // 最后一片的响应可能因网络波动丢失；若服务端已完成合并，重发同一片时直接返回已存结果。
+    $resultFile = sleek_publish_chunk_root() . '/' . $id . '.result.json';
+    if ($index === $chunks - 1 && is_file($resultFile)) {
+        $cached = json_decode((string) @file_get_contents($resultFile), true);
+        if (is_array($cached) && (isset($cached['url']) || isset($cached['image']))) {
+            return $cached;
+        }
     }
 
     $name = (string) ($_POST['name'] ?? '');
@@ -1054,12 +1088,14 @@ function sleek_publish_upload_chunk(): array
         }
         try {
             $result = sleek_publish_motion_result($merged, $name, $ext);
-            return [
+            $payload = [
                 'is_live' => !empty($result['is_live']),
                 'image' => (string) $result['image'],
                 'video' => (string) $result['video'],
                 'type' => 'motion',
             ];
+            sleek_publish_chunk_cache_result($id, $payload);
+            return $payload;
         } finally {
             sleek_publish_rm_chunk_dir($dir);
         }
@@ -1100,14 +1136,16 @@ function sleek_publish_upload_chunk(): array
         @unlink($absPath);
         throw new RuntimeException('短片合并失败，请重试。');
     }
-    @rmdir($dir);
-    @chmod($absPath, 0644);
-
-    return [
+    $payload = [
         'url' => rtrim(\Widget\Options::alloc()->siteUrl, '/') . '/' . $relDir . '/' . $fileName,
         'type' => 'video',
         'storage' => 'local',
     ];
+    sleek_publish_chunk_cache_result($id, $payload);
+    @chmod($absPath, 0644);
+    @rmdir($dir);
+
+    return $payload;
 }
 
 function sleek_publish_endpoint(): void

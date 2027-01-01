@@ -4468,3 +4468,344 @@ html.dark .site-hero[data-header-style="classic"] {
 .site-hero[data-header-style="classic"] .hero-cover {
     border-radius: 1px !important;
 }
+
+/* ==========================================================================
+   阅读体验优化
+   - 正文使用更舒适的 17px 字号与 1.92 行距，行宽控制在约 41 字
+   - 统一段落、标题、引用、列表、表格与图注的节奏
+   - 正文与评论文字略微加深，提高长时间阅读的清晰度
+   - 首页说说、评论与元信息同步提升可读性
+   ========================================================================== */
+html body.is-post .post-card .article,
+html body .page-card .article {
+    color: color-mix(in srgb, var(--text) 78%, var(--text-2)) !important;
+    font-size: 17px !important;
+    line-height: 1.92 !important;
+    letter-spacing: 0.015em !important;
+    line-break: strict;
+    orphans: 3;
+    widows: 3;
+}
+
+html body.is-post .post-card .article > p,
+html body.is-post .post-card .article > ul,
+html body.is-post .post-card .article > ol,
+html body.is-post .post-card .article > blockquote,
+html body.is-post .post-card .article > figure,
+html body.is-post .post-card .article > table,
+html body.is-post .post-card .article > pre,
+html body .page-card .article > p,
+html body .page-card .article > ul,
+html body .page-card .article > ol,
+html body .page-card .article > blockquote,
+html body .page-card .article > figure,
+html body .page-card .article > table,
+html body .page-card .article > pre {
+    max-width: 42em !important;
+}
+
+html body.is-post .post-card .article p,
+html body .page-card .article p {
+    margin: 0 0 1.22em !important;
+    line-height: 1.92 !important;
+    text-wrap: pretty;
+    orphans: 3;
+    widows: 3;
+}
+
+html body.is-post .post-card .article > p:first-of-type,
+html body .page-card .article > p:first-of-type {
+    color: var(--text) !important;
+    font-size: 17.5px !important;
+    line-height: 1.92 !important;
+    letter-spacing: 0.012em !important;
+}
+
+html body.is-post .post-card .article h2,
+html body .page-card .article h2 {
+    margin: 2.15em 0 0.8em !important;
+    font-size: 22px !important;
+    line-height: 1.45 !important;
+    letter-spacing: 0.02em !important;
+    text-wrap: balance;
+    scroll-margin-top: 88px;
+}
+
+html body.is-post .post-card .article h3,
+html body .page-card .article h3 {
+    margin: 1.75em 0 0.65em !important;
+    font-size: 18.5px !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0.015em !important;
+    text-wrap: balance;
+    scroll-margin-top: 88px;
+}
+
+html body.is-post .post-card .article h4,
+html body .page-card .article h4 {
+    margin: 1.5em 0 0.55em !important;
+    color: var(--text) !important;
+    font-size: 16.5px !important;
+    line-height: 1.55 !important;
+    letter-spacing: 0.01em !important;
+    scroll-margin-top: 88px;
+}
+
+html body.is-post .post-card .article strong,
+html body .page-card .article strong {
+    color: var(--text) !important;
+    font-weight: 700;
+}
+
+html body.is-post .post-card .article a,
+html body .page-card .article a {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+html body.is-post .post-card .article ul,
+html body.is-post .post-card .article ol,
+html body .page-card .article ul,
+html body .page-card .article ol {
+    margin: 1.15em 0 !important;
+    padding-left: 1.5em !important;
+}
+
+html body.is-post .post-card .article li,
+html body .page-card .article li {
+    margin: 0.42em 0 !important;
+    line-height: 1.88 !important;
+}
+
+html body.is-post .post-card .article blockquote,
+html body .page-card .article blockquote {
+    margin: 1.75em 0 !important;
+    padding: 18px 22px !important;
+    border-left-color: var(--line-strong) !important;
+    border-radius: 0 6px 6px 0 !important;
+    background: var(--card-2) !important;
+    color: var(--text-2) !important;
+    font-size: 15.8px !important;
+    line-height: 1.9 !important;
+    letter-spacing: 0.015em !important;
+    text-align: left;
+}
+
+html body.is-post .post-card .article blockquote p,
+html body .page-card .article blockquote p {
+    margin: 0 0 0.8em !important;
+    line-height: 1.9 !important;
+}
+
+html body.is-post .post-card .article blockquote > :last-child,
+html body .page-card .article blockquote > :last-child {
+    margin-bottom: 0 !important;
+}
+
+html body.is-post .post-card .article figure,
+html body .page-card .article figure {
+    margin: 1.7em 0 !important;
+}
+
+html body.is-post .post-card .article img,
+html body .page-card .article img {
+    margin: 1.7em auto !important;
+}
+
+html body.is-post .post-card .article figure img,
+html body .page-card .article figure img {
+    margin: 0 auto !important;
+}
+
+html body.is-post .post-card .article figcaption,
+html body .page-card .article figcaption {
+    margin-top: 10px !important;
+    font-size: 13px !important;
+    line-height: 1.65 !important;
+    letter-spacing: 0.02em !important;
+}
+
+html body.is-post .post-card .article hr,
+html body .page-card .article hr {
+    margin: 2.4em 0 !important;
+}
+
+html body.is-post .post-card .article table,
+html body .page-card .article table {
+    font-size: 14.5px !important;
+    line-height: 1.75 !important;
+}
+
+html body.is-post .post-card .article pre,
+html body .page-card .article pre {
+    padding: 16px 18px !important;
+    overflow: auto;
+    color: var(--text) !important;
+    font-size: 13.5px !important;
+    line-height: 1.8 !important;
+}
+
+html body.is-post .post-card .article pre code,
+html body .page-card .article pre code {
+    display: block;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: inherit !important;
+    font-size: inherit !important;
+    white-space: pre;
+}
+
+html body.is-post .post-card .article .code-copy,
+html body .page-card .article .code-copy {
+    border-color: var(--line) !important;
+    background: var(--card) !important;
+    color: var(--text-2) !important;
+}
+
+html body.is-post .post-card .article code,
+html body .page-card .article code {
+    font-size: 0.9em !important;
+}
+
+/* 关于页正文 */
+html body .about-simple-card .about-simple-prose {
+    color: color-mix(in srgb, var(--text) 78%, var(--text-2)) !important;
+    font-size: 16px !important;
+    line-height: 1.9 !important;
+    letter-spacing: 0.015em !important;
+    text-wrap: pretty;
+}
+
+html body .about-simple-card .about-simple-prose p {
+    margin: 0 0 1.2em !important;
+    line-height: 1.9 !important;
+}
+
+html body .about-simple-card .about-simple-prose p:last-child {
+    margin-bottom: 0 !important;
+}
+
+/* 首页说说与内页列表：略放大正文、拉开行距 */
+html body .feed-item .shuo-text,
+html body .feed-item .shuo-text.is-rich {
+    font-size: 16px !important;
+    line-height: 1.86 !important;
+    letter-spacing: 0.012em !important;
+    text-wrap: pretty;
+    orphans: 3;
+    widows: 3;
+}
+
+/* 评论文字与元信息 */
+html body .comment-text {
+    color: color-mix(in srgb, var(--text) 76%, var(--text-2)) !important;
+    font-size: 15px !important;
+    line-height: 1.85 !important;
+    letter-spacing: 0.01em !important;
+}
+
+html body .comment-text p {
+    margin: 0 0 0.75em !important;
+    line-height: 1.85 !important;
+}
+
+html body .comment-text p:last-child {
+    margin-bottom: 0 !important;
+}
+
+html body .comment-head {
+    font-size: 13.5px !important;
+}
+
+html body .comment-time,
+html body .comment-actions {
+    font-size: 12px !important;
+}
+
+html body.is-post .post-card .post-meta,
+html body .post-card .post-meta {
+    font-size: 13px !important;
+}
+
+html body.is-post .post-card .post-title {
+    font-size: 28px !important;
+    line-height: 1.42 !important;
+    letter-spacing: 0.01em !important;
+    text-wrap: balance;
+}
+
+html body .feed-item .shuo-date,
+html body .feed-item .shuo-origin,
+html body .feed-item .shuo-origin.shuo-origin-wechat,
+html body .feed-item .shuo-origin.shuo-origin-mobile {
+    font-size: 12px !important;
+}
+
+@media (max-width: 640px) {
+    html body.is-post .post-card .article,
+    html body .page-card .article {
+        font-size: 16.5px !important;
+        line-height: 1.9 !important;
+        letter-spacing: 0.012em !important;
+    }
+
+    html body.is-post .post-card .article p,
+    html body .page-card .article p {
+        margin-bottom: 1.16em !important;
+        line-height: 1.9 !important;
+    }
+
+    html body.is-post .post-card .article > p:first-of-type,
+    html body .page-card .article > p:first-of-type {
+        font-size: 17px !important;
+        line-height: 1.9 !important;
+    }
+
+    html body.is-post .post-card .article h2,
+    html body .page-card .article h2 {
+        margin: 1.9em 0 0.75em !important;
+        font-size: 20.5px !important;
+    }
+
+    html body.is-post .post-card .article h3,
+    html body .page-card .article h3 {
+        margin: 1.6em 0 0.6em !important;
+        font-size: 18px !important;
+    }
+
+    html body.is-post .post-card .article blockquote,
+    html body .page-card .article blockquote {
+        margin: 1.5em 0 !important;
+        padding: 15px 17px !important;
+        font-size: 15.3px !important;
+        line-height: 1.85 !important;
+    }
+
+    html body .feed-item .shuo-text,
+    html body .feed-item .shuo-text.is-rich {
+        font-size: 15.5px !important;
+        line-height: 1.84 !important;
+    }
+
+    html body .comment-text {
+        font-size: 14.5px !important;
+        line-height: 1.8 !important;
+    }
+
+    html body.is-post .post-card .post-title {
+        font-size: 26px !important;
+        line-height: 1.4 !important;
+    }
+
+    html body.is-post .post-card .post-meta,
+    html body .post-card .post-meta {
+        gap: 6px 9px !important;
+        font-size: 12px !important;
+        line-height: 1.5 !important;
+    }
+
+    html body.is-post .post-card .post-meta .meta-item {
+        font-size: 12px !important;
+    }
+}

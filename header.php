@@ -67,7 +67,7 @@ foreach ($sleekNav as $sleekNavItem) {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="shortcut icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/favicon-180.png">
-    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/style.css'); ?>?v=3.4.264">
+    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/style.css'); ?>?v=3.4.268">
 <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/spider-music.css'); ?>?v=3.3.91">
     <style>
         :root {
@@ -84,11 +84,11 @@ foreach ($sleekNav as $sleekNavItem) {
         <style><?php echo $sleekCss; ?></style>
     <?php endif; ?>
     <?php $this->header(); ?>
-    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/wechat-paper.css'); ?>?v=1.4.6">
+    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/wechat-paper.css'); ?>?v=1.4.7">
     <?php if ($sleekNavLayout === 'sidebar'): ?>
-    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/sidebar-nav.css'); ?>?v=1.1.16">
+    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/sidebar-nav.css'); ?>?v=1.1.18">
     <?php endif; ?>
-    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/theme-palettes.css'); ?>?v=1.0.0">
+    <link rel="stylesheet" href="<?php echo sleek_theme_url('assets/css/theme-palettes.css'); ?>?v=1.1.1">
 </head>
 <body class="<?php
     if ($this->is('index')) {

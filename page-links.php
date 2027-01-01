@@ -14,6 +14,142 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 $GLOBALS['sleek_body_extra_class'] = 'is-links-circle';
 
 /*
+ * 友链申请数字验证码（PHP 原生会话 + GD 绘制 4 位数字）
+ */
+if (!function_exists('carefree_fc_captcha_session')) {
+    function carefree_fc_captcha_session()
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            if (!headers_sent()) {
+                $secure = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+                    || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+                if (PHP_VERSION_ID >= 70300) {
+                    @session_set_cookie_params(array(
+                        'lifetime' => 0,
+                        'path' => '/',
+                        'domain' => '',
+                        'secure' => $secure,
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                    ));
+                } else {
+                    @session_set_cookie_params(0, '/; samesite=Lax', '', $secure, true);
+                }
+                @session_start();
+            }
+        }
+    }
+
+    function carefree_fc_captcha_issue()
+    {
+        carefree_fc_captcha_session();
+        if (!isset($_SESSION) || !is_array($_SESSION)) {
+            $_SESSION = array();
+        }
+        $code = (string) random_int(1000, 9999);
+        $_SESSION['carefree_fc_captcha'] = array(
+            'code' => $code,
+            'exp' => time() + 300,
+        );
+        return $code;
+    }
+
+    function carefree_fc_captcha_check($input)
+    {
+        carefree_fc_captcha_session();
+        $input = preg_replace('/\D+/', '', (string) $input);
+        $stored = isset($_SESSION['carefree_fc_captcha']) && is_array($_SESSION['carefree_fc_captcha'])
+            ? $_SESSION['carefree_fc_captcha']
+            : null;
+        // 一次性使用：无论对错，本次输入后旧验证码立即失效。
+        unset($_SESSION['carefree_fc_captcha']);
+        if (!is_array($stored) || empty($stored['code']) || (int) ($stored['exp'] ?? 0) < time()) {
+            return false;
+        }
+        return strlen($input) === 4 && hash_equals((string) $stored['code'], $input);
+    }
+
+    function carefree_fc_captcha_render($code)
+    {
+        $w = 132;
+        $h = 44;
+        $im = imagecreatetruecolor($w, $h);
+        if (!$im) {
+            return;
+        }
+        imagealphablending($im, true);
+        $bg = imagecolorallocate($im, 244, 246, 243);
+        imagefilledrectangle($im, 0, 0, $w, $h, $bg);
+        imagesetthickness($im, 1);
+        for ($i = 0; $i < 5; $i++) {
+            $line = imagecolorallocatealpha($im, 88, 112, 96, random_int(112, 122));
+            imageline($im, random_int(0, $w), random_int(8, $h - 8), random_int(0, $w), random_int(8, $h - 8), $line);
+        }
+        for ($i = 0; $i < 110; $i++) {
+            $dot = imagecolorallocatealpha($im, 70, 92, 78, random_int(98, 118));
+            imagesetpixel($im, random_int(0, $w - 1), random_int(0, $h - 1), $dot);
+        }
+
+        $map = array(
+            '0' => 'ABCDEF',
+            '1' => 'BC',
+            '2' => 'ABGED',
+            '3' => 'ABGCD',
+            '4' => 'FGBC',
+            '5' => 'AFGCD',
+            '6' => 'AFGECD',
+            '7' => 'ABC',
+            '8' => 'ABCDEFG',
+            '9' => 'ABCDFG',
+        );
+        $geom = array(
+            'A' => array(4, 0, 16, 0),
+            'B' => array(20, 4, 20, 12),
+            'C' => array(20, 18, 20, 26),
+            'D' => array(4, 30, 16, 30),
+            'E' => array(0, 18, 0, 26),
+            'F' => array(0, 4, 0, 12),
+            'G' => array(4, 15, 16, 15),
+        );
+        imagesetthickness($im, 4);
+        for ($i = 0; $i < 4; $i++) {
+            $d = isset($code[$i]) ? $code[$i] : '0';
+            $segs = isset($map[$d]) ? $map[$d] : array();
+            $ox = 10 + $i * 29 + random_int(-1, 1);
+            $oy = 7 + random_int(-1, 1);
+            $shade = random_int(28, 68);
+            $col = imagecolorallocate($im, $shade, $shade + random_int(12, 24), $shade + 4);
+            for ($j = 0; $j < strlen($segs); $j++) {
+                $g = $geom[$segs[$j]];
+                imageline($im, $ox + $g[0], $oy + $g[1], $ox + $g[2], $oy + $g[3], $col);
+            }
+        }
+        for ($i = 0; $i < 2; $i++) {
+            imagesetthickness($im, 1);
+            $curve = imagecolorallocatealpha($im, 96, 112, 102, 118);
+            imagearc($im, random_int(30, 102), random_int(8, 36), random_int(36, 74), random_int(18, 34), random_int(0, 180), random_int(180, 360), $curve);
+        }
+        if (!headers_sent()) {
+            header('Content-Type: image/png');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('X-Content-Type-Options: nosniff');
+        }
+        imagepng($im, null, 6);
+        imagedestroy($im);
+    }
+}
+
+if (isset($_GET['fc_captcha'])) {
+    if (ob_get_level() > 0) {
+        @ob_clean();
+    }
+    $fcCaptchaCode = carefree_fc_captcha_issue();
+    carefree_fc_captcha_render($fcCaptchaCode);
+    exit;
+}
+
+/*
  * 友圈抓取与渲染辅助函数
  */
 if (!function_exists('carefree_fc_e')) {
@@ -1398,6 +1534,19 @@ if ($fcRequestMethod === 'POST' && (isset($_POST['fc_apply_submit']) || isset($_
         if (!$fcTokenOk) {
             $fcGo('fc_apply_error=1', '#comments');
         }
+        if (!carefree_fc_captcha_check($fcPostStr('fc_captcha'))) {
+            carefree_fc_captcha_session();
+            $_SESSION['carefree_fc_apply_flash'] = array(
+                'author' => $fcPostStr('author'),
+                'mail' => $fcPostStr('mail'),
+                'url' => $fcPostStr('url'),
+                'fc_icon' => $fcPostStr('fc_icon'),
+                'fc_desc' => $fcPostStr('fc_desc'),
+                'paste' => $fcPostStr('text'),
+                'exp' => time() + 300,
+            );
+            $fcGo('fc_apply_captcha=1', '#comments');
+        }
         $fcSubmitName = carefree_fc_clean_app_value($fcPostStr('author'));
         $fcSubmitMail = trim($fcPostStr('mail'));
         $fcSubmitLink = carefree_fc_normalize_app_url($fcPostStr('url'));
@@ -1538,7 +1687,7 @@ if ($fcRequestMethod === 'POST' && (isset($_POST['fc_apply_submit']) || isset($_
         } catch (\Throwable $e) {
             $fcGo('fc_apply_error=1', '#comments');
         }
-        $fcGo('fc_apply_updated=' . ($fcTargetStatus === 'approved' ? 'approved' : 'rejected'), '#fc-apply-' . $fcActionCoid);
+        $fcGo('fc_apply_updated=' . ($fcTargetStatus === 'approved' ? 'approved' : 'rejected'), '#comments');
     }
 
     if (isset($_POST['fc_subscribe_action'])) {
@@ -1886,7 +2035,12 @@ try {
         }
         return $b['created'] - $a['created'];
     });
-    $fcRecentApps = array_slice($fcRecentApps, 0, 6);
+    if ($fcIsAdmin) {
+        // 管理员：最近申请头像展示最近 6 条申请（待审核优先），点击头像直接审核。
+        $fcRecentApps = array_slice($fcApplications, 0, 6);
+    } else {
+        $fcRecentApps = array_slice($fcRecentApps, 0, 6);
+    }
 } catch (\Throwable $e) {
     $fcApplications = array();
     $fcRecentApps = array();
@@ -1896,6 +2050,53 @@ $fcPendingCount = 0;
 foreach ($fcApplications as $fcCountItem) {
     if ($fcCountItem['status'] === 'waiting') {
         $fcPendingCount++;
+    }
+}
+$fcReviewAppsData = array();
+if ($fcIsAdmin) {
+    foreach ($fcApplications as $fcReviewApp) {
+        $fcReviewStatus = isset($fcReviewApp['status']) ? (string) $fcReviewApp['status'] : 'waiting';
+        $fcReviewLabel = $fcReviewStatus === 'approved' ? '已通过' : ($fcReviewStatus === 'spam' ? '未通过' : '待审核');
+        $fcReviewAppsData[] = array(
+            'coid' => (int) $fcReviewApp['coid'],
+            'name' => (string) $fcReviewApp['name'],
+            'link' => (string) $fcReviewApp['link'],
+            'mail' => (string) $fcReviewApp['mail'],
+            'icon' => (string) $fcReviewApp['icon'],
+            'desc' => (string) $fcReviewApp['desc'],
+            'status' => $fcReviewStatus,
+            'statusLabel' => $fcReviewLabel,
+            'createdLabel' => $fcReviewApp['created'] > 0 ? date('Y-m-d H:i', (int) $fcReviewApp['created']) : '',
+            'createdIso' => $fcReviewApp['created'] > 0 ? date('c', (int) $fcReviewApp['created']) : '',
+            'avatar' => $fcReviewApp['avatar_url'] !== '' ? sleek_abs_url($fcReviewApp['avatar_url']) : '',
+            'initial' => (string) $fcReviewApp['initial'],
+            'tone' => (string) $fcReviewApp['tone'],
+        );
+    }
+}
+
+$fcApplyPrefill = array(
+    'author' => '',
+    'mail' => '',
+    'url' => '',
+    'fc_icon' => '',
+    'fc_desc' => '',
+    'paste' => '',
+);
+$fcApplyAutoOpen = false;
+if (isset($_GET['fc_apply_captcha'])) {
+    carefree_fc_captcha_session();
+    if (!empty($_SESSION['carefree_fc_apply_flash']) && is_array($_SESSION['carefree_fc_apply_flash'])) {
+        $fcFlash = $_SESSION['carefree_fc_apply_flash'];
+        unset($_SESSION['carefree_fc_apply_flash']);
+        if ((int) ($fcFlash['exp'] ?? 0) >= time()) {
+            foreach (array('author', 'mail', 'url', 'fc_icon', 'fc_desc', 'paste') as $fcFlashKey) {
+                $fcApplyPrefill[$fcFlashKey] = isset($fcFlash[$fcFlashKey]) && is_scalar($fcFlash[$fcFlashKey])
+                    ? (string) $fcFlash[$fcFlashKey]
+                    : '';
+            }
+            $fcApplyAutoOpen = true;
+        }
     }
 }
 
@@ -1913,6 +2114,9 @@ if (isset($_GET['fc_apply_submitted'])) {
         $fcApplyNotice = '已设为不通过，不会显示在友圈。';
         $fcApplyNoticeType = 'info';
     }
+} elseif (isset($_GET['fc_apply_captcha'])) {
+    $fcApplyNotice = '数字验证码不正确或已过期，请重新输入。';
+    $fcApplyNoticeType = 'error';
 } elseif (isset($_GET['fc_apply_error'])) {
     $fcApplyNotice = '操作未完成，请检查信息后重试。';
     $fcApplyNoticeType = 'error';
@@ -1966,15 +2170,34 @@ $this->need('header.php');
       <div class="fc-recent-title">最近申请</div>
       <div class="fc-recent-list">
 <?php foreach ($fcRecentApps as $fcRecentApp): ?>
-<?php $fcRecentPending = $fcRecentApp['status'] === 'waiting'; ?>
-        <a class="fc-recent-app<?php echo $fcRecentPending ? ' is-pending' : ''; ?>" href="<?php echo carefree_fc_e($fcRecentApp['link']); ?>" target="_blank" rel="noopener nofollow" title="<?php echo carefree_fc_e($fcRecentApp['name'] . ($fcRecentPending ? ' · 待审核' : '') . ' · ' . $fcRecentApp['link']); ?>" aria-label="<?php echo carefree_fc_e($fcRecentApp['name'] . ($fcRecentPending ? '（待审核）' : '')); ?>">
+<?php
+      $fcRecentStatus = isset($fcRecentApp['status']) ? (string) $fcRecentApp['status'] : 'waiting';
+      $fcRecentPending = $fcRecentStatus === 'waiting';
+      $fcRecentRejected = $fcRecentStatus === 'spam';
+      $fcRecentLabel = $fcRecentPending ? '待审核' : ($fcRecentRejected ? '未通过' : '已通过');
+      $fcRecentTitle = $fcIsAdmin
+          ? ('审核申请：' . $fcRecentApp['name'] . ' · ' . $fcRecentLabel)
+          : ($fcRecentApp['name'] . ($fcRecentPending ? ' · 待审核' : '') . ' · ' . $fcRecentApp['link']);
+      $fcRecentAria = $fcRecentApp['name'] . ($fcRecentPending ? '（待审核）' : '');
+?>
+<?php if ($fcIsAdmin): ?>
+        <button type="button" class="fc-recent-app<?php echo $fcRecentPending ? ' is-pending' : ''; ?>" data-fc-review-open="<?php echo (int) $fcRecentApp['coid']; ?>" title="<?php echo carefree_fc_e($fcRecentTitle); ?>" aria-label="<?php echo carefree_fc_e($fcRecentAria); ?>">
+<?php else: ?>
+        <a class="fc-recent-app<?php echo $fcRecentPending ? ' is-pending' : ''; ?>" href="<?php echo carefree_fc_e($fcRecentApp['link']); ?>" target="_blank" rel="noopener nofollow" title="<?php echo carefree_fc_e($fcRecentTitle); ?>" aria-label="<?php echo carefree_fc_e($fcRecentAria); ?>">
+<?php endif; ?>
           <span class="fc-recent-avatar" style="--tone:<?php echo carefree_fc_e($fcRecentApp['tone']); ?>"><?php if ($fcRecentApp['avatar_url'] !== ''): ?><img src="<?php echo carefree_fc_e(sleek_abs_url($fcRecentApp['avatar_url'])); ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'"><?php endif; ?><?php echo carefree_fc_e($fcRecentApp['initial']); ?></span>
 <?php if ($fcRecentPending): ?>
           <span class="fc-recent-pending" aria-hidden="true"></span>
+<?php elseif ($fcRecentRejected): ?>
+          <span class="fc-recent-reject" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
 <?php else: ?>
           <span class="fc-recent-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
 <?php endif; ?>
+<?php if ($fcIsAdmin): ?>
+        </button>
+<?php else: ?>
         </a>
+<?php endif; ?>
 <?php endforeach; ?>
       </div>
     </div>
@@ -2165,77 +2388,6 @@ $fcExchangeText = trim($fcExchangeText);
       <span><?php echo carefree_fc_e($fcApplyNotice); ?></span>
     </div>
 <?php endif; ?>
-<?php if ($fcIsAdmin): ?>
-    <div class="links-comment-note fc-apply-note">
-      <span class="links-comment-note-icon"><?php echo $fcPlusSvg; ?></span>
-      <div>
-        <strong>友链申请</strong>
-        <p>共 <?php echo $fcApplyCount; ?> 条申请 · 待审核 <?php echo $fcPendingCount; ?> 条 · 通过后自动加入左侧好友栏。</p>
-      </div>
-      <span class="fc-apply-admin-tag">仅管理员可见</span>
-    </div>
-
-    <section class="fc-apply-list" id="fc-apply-list" aria-label="友链申请信息">
-<?php if (empty($fcApplications)): ?>
-      <p class="fc-apply-empty">还没有友链申请。</p>
-<?php else: ?>
-<?php foreach ($fcApplications as $fcApp): ?>
-<?php
-      $fcAppStatus = isset($fcApp['status']) ? (string) $fcApp['status'] : 'waiting';
-      if ($fcAppStatus === 'approved') {
-          $fcStatusLabel = '已通过';
-          $fcBadgeClass = 'is-approved';
-          $fcStatusIcon = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
-      } elseif ($fcAppStatus === 'spam') {
-          $fcStatusLabel = '未通过';
-          $fcBadgeClass = 'is-rejected';
-          $fcStatusIcon = '<path d="M6 6l12 12M18 6 6 18"/>';
-      } else {
-          $fcStatusLabel = '待审核';
-          $fcBadgeClass = 'is-pending';
-          $fcStatusIcon = '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.4 1.5"/>';
-      }
-?>
-    <article class="fc-apply-item" id="fc-apply-<?php echo (int) $fcApp['coid']; ?>">
-      <div class="fc-apply-item-head">
-        <span class="fc-apply-item-avatar fc-avatar" style="--tone:<?php echo carefree_fc_e($fcApp['tone']); ?>"><?php if ($fcApp['avatar_url'] !== ''): ?><img src="<?php echo carefree_fc_e(sleek_abs_url($fcApp['avatar_url'])); ?>" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'"><?php endif; ?><?php echo carefree_fc_e($fcApp['initial']); ?></span>
-        <div class="fc-apply-item-title">
-          <a href="<?php echo carefree_fc_e($fcApp['link'] !== '' ? $fcApp['link'] : '#fc-apply-list'); ?>"<?php echo $fcApp['link'] !== '' ? ' target="_blank" rel="noopener nofollow"' : ''; ?>><?php echo carefree_fc_e($fcApp['name']); ?></a>
-          <span class="fc-apply-badge <?php echo carefree_fc_e($fcBadgeClass); ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?php echo $fcStatusIcon; ?></svg><?php echo carefree_fc_e($fcStatusLabel); ?></span>
-        </div>
-<?php if ($fcApp['created'] > 0): ?>
-        <time class="fc-apply-item-time" datetime="<?php echo carefree_fc_e(date('c', $fcApp['created'])); ?>"><?php echo carefree_fc_e(date('Y-m-d H:i', $fcApp['created'])); ?></time>
-<?php endif; ?>
-      </div>
-      <dl class="fc-apply-fields">
-        <div><dt>名称</dt><dd><?php echo $fcApp['name'] !== '' ? carefree_fc_e($fcApp['name']) : '—'; ?></dd></div>
-        <div><dt>链接</dt><dd><?php if ($fcApp['link'] !== ''): ?><a href="<?php echo carefree_fc_e($fcApp['link']); ?>" target="_blank" rel="noopener nofollow"><?php echo carefree_fc_e($fcApp['link']); ?></a><?php else: ?>—<?php endif; ?></dd></div>
-        <div><dt>邮箱</dt><dd><?php echo $fcApp['mail'] !== '' ? carefree_fc_e($fcApp['mail']) : '—'; ?></dd></div>
-        <div><dt>图标</dt><dd><?php if ($fcApp['icon'] !== ''): ?><a href="<?php echo carefree_fc_e($fcApp['icon']); ?>" target="_blank" rel="noopener nofollow"><?php echo carefree_fc_e($fcApp['icon']); ?></a><?php else: ?>—<?php endif; ?></dd></div>
-        <div class="fc-apply-field-desc"><dt>描述</dt><dd><?php echo $fcApp['desc'] !== '' ? carefree_fc_e($fcApp['desc']) : '—'; ?></dd></div>
-      </dl>
-      <div class="fc-apply-review">
-        <span class="fc-apply-review-hint">审核结果仅管理员可见</span>
-        <div class="fc-apply-review-actions">
-          <form method="post" action="<?php echo carefree_fc_e($fcPermalink); ?>" class="fc-apply-review-form">
-            <input type="hidden" name="_" value="<?php echo carefree_fc_e($fcApplyToken); ?>">
-            <input type="hidden" name="fc_apply_action" value="approve">
-            <input type="hidden" name="coid" value="<?php echo (int) $fcApp['coid']; ?>">
-            <button type="submit" class="fc-btn fc-apply-approve<?php echo $fcAppStatus === 'approved' ? ' is-active' : ''; ?>"<?php echo $fcAppStatus === 'approved' ? ' disabled aria-pressed="true"' : ' aria-pressed="false"'; ?>>通过</button>
-          </form>
-          <form method="post" action="<?php echo carefree_fc_e($fcPermalink); ?>" class="fc-apply-review-form">
-            <input type="hidden" name="_" value="<?php echo carefree_fc_e($fcApplyToken); ?>">
-            <input type="hidden" name="fc_apply_action" value="reject">
-            <input type="hidden" name="coid" value="<?php echo (int) $fcApp['coid']; ?>">
-            <button type="submit" class="fc-btn fc-apply-reject<?php echo $fcAppStatus === 'spam' ? ' is-active' : ''; ?>"<?php echo $fcAppStatus === 'spam' ? ' disabled aria-pressed="true"' : ' aria-pressed="false"'; ?>>不通过</button>
-          </form>
-        </div>
-      </div>
-    </article>
-<?php endforeach; ?>
-<?php endif; ?>
-    </section>
-<?php endif; ?>
   </div>
 
   <div class="fc-apply-modal" id="fc-apply-modal" hidden>
@@ -2247,37 +2399,49 @@ $fcExchangeText = trim($fcExchangeText);
         <h3 id="fc-apply-title">申请友链</h3>
         <p>把站点信息整段粘贴到下面，会自动识别站点名称、链接、邮箱、图标和描述。</p>
       </div>
+      <?php
+      $fcCaptchaBase = $fcPermalink . (strpos($fcPermalink, '?') === false ? '?' : '&') . 'fc_captcha=1';
+      ?>
       <form method="post" action="<?php echo carefree_fc_e($fcPermalink); ?>" id="fc-apply-form" class="fc-apply-form">
         <input type="hidden" name="_" value="<?php echo carefree_fc_e($fcApplyToken); ?>">
         <input type="hidden" name="fc_apply_submit" value="1">
         <label class="fc-apply-paste">
           <span class="fc-apply-label">整段粘贴 <small>支持「名称 / 链接 / 邮箱 / 图标 / 描述」或「站点名称 / 站点链接 / 图标链接 / 站点介绍」等格式</small></span>
-          <textarea id="fc-apply-paste" rows="4" placeholder="名称：心斋&#10;链接：https://www.xinzhai.work/&#10;邮箱：you@example.com&#10;图标：https://www.xinzhai.work/favicon.ico&#10;描述：一句话介绍你的站点"></textarea>
+          <textarea id="fc-apply-paste" name="text" rows="4" placeholder="名称：心斋&#10;链接：https://www.xinzhai.work/&#10;邮箱：you@example.com&#10;图标：https://www.xinzhai.work/favicon.ico&#10;描述：一句话介绍你的站点"><?php echo carefree_fc_e($fcApplyPrefill['paste']); ?></textarea>
         </label>
         <div class="fc-apply-grid">
           <label class="fc-apply-field">
             <span class="fc-apply-label">站点名称 <em>*</em></span>
-            <input type="text" name="author" id="fc-apply-name" maxlength="80" required placeholder="怎么称呼你的站点">
+            <input type="text" name="author" id="fc-apply-name" maxlength="80" required placeholder="怎么称呼你的站点" value="<?php echo carefree_fc_e($fcApplyPrefill['author']); ?>">
           </label>
           <label class="fc-apply-field">
             <span class="fc-apply-label">邮箱 <em>*</em></span>
-            <input type="email" name="mail" id="fc-apply-mail" maxlength="120" required placeholder="name@example.com">
+            <input type="email" name="mail" id="fc-apply-mail" maxlength="120" required placeholder="name@example.com" value="<?php echo carefree_fc_e($fcApplyPrefill['mail']); ?>">
           </label>
           <label class="fc-apply-field fc-apply-full">
             <span class="fc-apply-label">站点链接 <em>*</em></span>
-            <input type="url" name="url" id="fc-apply-url" maxlength="300" required placeholder="https://">
+            <input type="url" name="url" id="fc-apply-url" maxlength="300" required placeholder="https://" value="<?php echo carefree_fc_e($fcApplyPrefill['url']); ?>">
           </label>
           <label class="fc-apply-field fc-apply-full">
             <span class="fc-apply-label">图标链接</span>
             <span class="fc-apply-icon-wrap">
-              <input type="url" name="fc_icon" id="fc-apply-icon" maxlength="300" placeholder="https://.../favicon.ico">
+              <input type="url" name="fc_icon" id="fc-apply-icon" maxlength="300" placeholder="https://.../favicon.ico" value="<?php echo carefree_fc_e($fcApplyPrefill['fc_icon']); ?>">
               <span class="fc-apply-icon-preview" aria-hidden="true"><img id="fc-apply-icon-img" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('is-show')"><span id="fc-apply-icon-initial"></span></span>
             </span>
           </label>
           <label class="fc-apply-field fc-apply-full">
             <span class="fc-apply-label">描述</span>
-            <textarea name="fc_desc" id="fc-apply-desc" rows="2" maxlength="180" placeholder="一句话介绍你的站点"></textarea>
+            <textarea name="fc_desc" id="fc-apply-desc" rows="2" maxlength="180" placeholder="一句话介绍你的站点"><?php echo carefree_fc_e($fcApplyPrefill['fc_desc']); ?></textarea>
           </label>
+          <div class="fc-apply-field fc-apply-full fc-apply-captcha-field">
+            <label class="fc-apply-label" for="fc-apply-captcha">数字验证码 <em>*</em> <small>请输入右侧 4 位数字，点击图片可刷新</small></label>
+            <div class="fc-apply-captcha-row">
+              <input type="text" name="fc_captcha" id="fc-apply-captcha" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required placeholder="请输入 4 位数字">
+              <button type="button" class="fc-apply-captcha-img" id="fc-apply-captcha-refresh" aria-label="刷新验证码" title="点击刷新验证码">
+                <img id="fc-apply-captcha-img" data-src="<?php echo carefree_fc_e($fcCaptchaBase); ?>" alt="数字验证码" width="132" height="44">
+              </button>
+            </div>
+          </div>
         </div>
         <div class="fc-apply-foot">
           <span class="fc-apply-hint">提交后需管理员审核，通过后加入友圈</span>
@@ -2302,7 +2466,28 @@ $fcExchangeText = trim($fcExchangeText);
     var iconPreview = document.querySelector('.fc-apply-icon-preview');
     var iconImg = document.getElementById('fc-apply-icon-img');
     var iconInitial = document.getElementById('fc-apply-icon-initial');
+    var captchaInput = document.getElementById('fc-apply-captcha');
+    var captchaImg = document.getElementById('fc-apply-captcha-img');
+    var captchaRefresh = document.getElementById('fc-apply-captcha-refresh');
+    var autoOpenModal = <?php echo $fcApplyAutoOpen ? 'true' : 'false'; ?>;
     if (!modal || !form || !paste) { return; }
+
+    function refreshCaptcha() {
+      if (!captchaImg) { return; }
+      var base = captchaImg.getAttribute('data-src');
+      if (!base) { return; }
+      captchaImg.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+      if (captchaInput) { captchaInput.value = ''; }
+    }
+    if (captchaRefresh) {
+      captchaRefresh.addEventListener('click', refreshCaptcha);
+    }
+    if (captchaInput) {
+      captchaInput.addEventListener('input', function () {
+        var clean = this.value.replace(/\D+/g, '').slice(0, 4);
+        if (clean !== this.value) { this.value = clean; }
+      });
+    }
 
     var fieldLabels = {
       icon: ['图标链接', '头像链接', '站点图标', '网站图标', '站点头像', '图标', '头像', 'favicon', 'logo', 'icon', 'avatar'],
@@ -2409,6 +2594,7 @@ $fcExchangeText = trim($fcExchangeText);
     iconInput.addEventListener('blur', function () { var v = normalizeUrl(iconInput.value); if (v) { iconInput.value = v; } updateIconPreview(); });
 
     function openModal() {
+      refreshCaptcha();
       modal.hidden = false;
       document.documentElement.classList.add('fc-modal-open');
       window.setTimeout(function () { try { paste.focus({ preventScroll: true }); } catch (e) { paste.focus(); } }, 30);
@@ -2428,6 +2614,167 @@ $fcExchangeText = trim($fcExchangeText);
     });
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && !modal.hidden) { closeModal(); }
+    });
+    if (autoOpenModal) {
+      window.setTimeout(openModal, 60);
+    }
+  })();
+  </script>
+<?php endif; ?>
+<?php if ($fcIsAdmin && !empty($fcReviewAppsData)): ?>
+  <div class="fc-apply-modal" id="fc-review-modal" hidden>
+    <div class="fc-apply-backdrop" data-fc-review-close></div>
+    <div class="fc-apply-dialog fc-review-dialog" role="dialog" aria-modal="true" aria-labelledby="fc-review-modal-title">
+      <button type="button" class="fc-apply-close" data-fc-review-close aria-label="关闭审核窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="fc-apply-head">
+        <div class="fc-apply-kicker">FRIEND LINK · 审核</div>
+        <h3 id="fc-review-modal-title">友链申请审核</h3>
+        <p>查看申请信息并决定是否通过；通过后自动加入左侧好友栏。</p>
+      </div>
+      <article class="fc-apply-item fc-review-item">
+        <div class="fc-apply-item-head">
+          <span class="fc-apply-item-avatar fc-avatar" id="fc-review-avatar"></span>
+          <div class="fc-apply-item-title">
+            <strong class="fc-review-name" id="fc-review-name"></strong>
+            <span class="fc-apply-badge" id="fc-review-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" id="fc-review-badge-svg"></svg><span id="fc-review-badge-text"></span></span>
+          </div>
+          <time class="fc-apply-item-time" id="fc-review-time"></time>
+        </div>
+        <dl class="fc-apply-fields">
+          <div><dt>名称</dt><dd id="fc-review-field-name"></dd></div>
+          <div><dt>链接</dt><dd><a id="fc-review-link" target="_blank" rel="noopener nofollow"></a><span id="fc-review-link-empty">—</span></dd></div>
+          <div><dt>邮箱</dt><dd id="fc-review-mail"></dd></div>
+          <div><dt>图标</dt><dd><a id="fc-review-icon" target="_blank" rel="noopener nofollow"></a><span id="fc-review-icon-empty">—</span></dd></div>
+          <div class="fc-apply-field-desc"><dt>描述</dt><dd id="fc-review-desc"></dd></div>
+        </dl>
+        <form method="post" action="<?php echo carefree_fc_e($fcPermalink); ?>" id="fc-review-form" class="fc-review-form">
+          <input type="hidden" name="_" value="<?php echo carefree_fc_e($fcApplyToken); ?>">
+          <input type="hidden" name="coid" id="fc-review-coid" value="">
+          <div class="fc-apply-review">
+            <span class="fc-apply-review-hint">审核结果仅管理员可见</span>
+            <div class="fc-apply-review-actions">
+              <button type="submit" name="fc_apply_action" value="approve" class="fc-btn fc-apply-approve" id="fc-review-approve">通过</button>
+              <button type="submit" name="fc_apply_action" value="reject" class="fc-btn fc-apply-reject" id="fc-review-reject">不通过</button>
+            </div>
+          </div>
+        </form>
+      </article>
+    </div>
+  </div>
+  <script>
+  (function () {
+    var modal = document.getElementById('fc-review-modal');
+    if (!modal) { return; }
+    var apps = <?php echo json_encode($fcReviewAppsData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    var appMap = {};
+    (apps || []).forEach(function (item) { appMap[String(item.coid)] = item; });
+
+    var avatar = document.getElementById('fc-review-avatar');
+    var nameEl = document.getElementById('fc-review-name');
+    var badge = document.getElementById('fc-review-badge');
+    var badgeSvg = document.getElementById('fc-review-badge-svg');
+    var badgeText = document.getElementById('fc-review-badge-text');
+    var timeEl = document.getElementById('fc-review-time');
+    var fieldName = document.getElementById('fc-review-field-name');
+    var linkEl = document.getElementById('fc-review-link');
+    var linkEmpty = document.getElementById('fc-review-link-empty');
+    var mailEl = document.getElementById('fc-review-mail');
+    var iconEl = document.getElementById('fc-review-icon');
+    var iconEmpty = document.getElementById('fc-review-icon-empty');
+    var descEl = document.getElementById('fc-review-desc');
+    var coidEl = document.getElementById('fc-review-coid');
+    var approveBtn = document.getElementById('fc-review-approve');
+    var rejectBtn = document.getElementById('fc-review-reject');
+
+    function setLink(el, emptyEl, url) {
+      if (url) {
+        el.href = url;
+        el.textContent = url;
+        el.hidden = false;
+        if (emptyEl) emptyEl.hidden = true;
+      } else {
+        el.hidden = true;
+        el.removeAttribute('href');
+        if (emptyEl) emptyEl.hidden = false;
+      }
+    }
+
+    function renderApp(app) {
+      avatar.textContent = '';
+      avatar.style.setProperty('--tone', app.tone || '');
+      if (app.avatar) {
+        var img = document.createElement('img');
+        img.src = app.avatar;
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = function () { this.remove(); avatar.textContent = app.initial || ''; };
+        avatar.appendChild(img);
+      } else {
+        avatar.textContent = app.initial || '';
+      }
+      nameEl.textContent = app.name || '匿名站点';
+      if (app.status === 'approved') {
+        badge.className = 'fc-apply-badge is-approved';
+        badgeSvg.innerHTML = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+        badgeText.textContent = '已通过';
+      } else if (app.status === 'spam') {
+        badge.className = 'fc-apply-badge is-rejected';
+        badgeSvg.innerHTML = '<path d="M6 6l12 12M18 6 6 18"/>';
+        badgeText.textContent = '未通过';
+      } else {
+        badge.className = 'fc-apply-badge is-pending';
+        badgeSvg.innerHTML = '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.4 1.5"/>';
+        badgeText.textContent = '待审核';
+      }
+      timeEl.textContent = app.createdLabel || '';
+      timeEl.setAttribute('datetime', app.createdIso || '');
+      timeEl.hidden = !app.createdLabel;
+      fieldName.textContent = app.name || '—';
+      setLink(linkEl, linkEmpty, app.link || '');
+      mailEl.textContent = app.mail || '—';
+      setLink(iconEl, iconEmpty, app.icon || '');
+      descEl.textContent = app.desc || '—';
+      coidEl.value = String(app.coid || '');
+
+      var approved = app.status === 'approved';
+      var rejected = app.status === 'spam';
+      approveBtn.disabled = approved;
+      approveBtn.classList.toggle('is-active', approved);
+      approveBtn.setAttribute('aria-pressed', approved ? 'true' : 'false');
+      rejectBtn.disabled = rejected;
+      rejectBtn.classList.toggle('is-active', rejected);
+      rejectBtn.setAttribute('aria-pressed', rejected ? 'true' : 'false');
+    }
+
+    function openReview(id) {
+      var app = appMap[String(id)];
+      if (!app) { return; }
+      renderApp(app);
+      modal.hidden = false;
+      document.documentElement.classList.add('fc-modal-open');
+      window.setTimeout(function () {
+        try { modal.querySelector('.fc-apply-close').focus({ preventScroll: true }); } catch (e) {}
+      }, 30);
+    }
+
+    function closeReview() {
+      modal.hidden = true;
+      if (!document.getElementById('fc-apply-modal') || document.getElementById('fc-apply-modal').hidden) {
+        document.documentElement.classList.remove('fc-modal-open');
+      }
+    }
+
+    document.addEventListener('click', function (event) {
+      var trigger = event.target && event.target.closest ? event.target.closest('[data-fc-review-open]') : null;
+      if (!trigger) { return; }
+      event.preventDefault();
+      openReview(trigger.getAttribute('data-fc-review-open'));
+    });
+    Array.prototype.forEach.call(modal.querySelectorAll('[data-fc-review-close]'), function (btn) {
+      btn.addEventListener('click', closeReview);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !modal.hidden) { closeReview(); }
     });
   })();
   </script>

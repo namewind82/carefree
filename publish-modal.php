@@ -279,7 +279,7 @@ $spAutoOpen = !empty($spAutoOpen);
 
         function isLiveVideoFile(file) {
             if (!file) return false;
-            return /^video\//.test(file.type || '') || /\.(mp4|mov|m4v|webm)$/i.test(file.name || '');
+            return /^video\/(mp4|quicktime|webm|x-m4v)$/i.test(file.type || '') || /\.(mp4|mov|m4v|webm)$/i.test(file.name || '');
         }
 
         function liveBusyCount() {
@@ -326,9 +326,13 @@ $spAutoOpen = !empty($spAutoOpen);
                 video: '',
                 duration: 0,
                 preview: previewUrl || '',
-                busy: true,
+                busy: false,
+                error: '',
                 progress: 0,
-                _pct: -1
+                _pct: -1,
+                _resume: null,
+                _resumeVideo: null,
+                _retry: null
             };
         }
 
@@ -358,11 +362,15 @@ $spAutoOpen = !empty($spAutoOpen);
 
             var hasItems = liveItems.length > 0;
             var busy = liveBusyCount();
+            var failed = 0;
+            for (var k = 0; k < liveItems.length; k++) {
+                if (!liveItems[k].busy && liveItems[k].error) failed++;
+            }
             liveDrop.hidden = hasItems;
             liveGrid.hidden = !hasItems;
             if (liveCount) {
                 liveCount.textContent = hasItems
-                    ? (liveItems.length + '/' + MAX_LIVE + ' 张实况' + (busy ? ' · 上传中' : ''))
+                    ? (liveItems.length + '/' + MAX_LIVE + ' 张实况' + (busy ? ' · 上传中' : (failed ? ' · 有上传中断' : '')))
                     : '支持最多 9 张';
             }
             if (!hasItems) {
@@ -373,7 +381,7 @@ $spAutoOpen = !empty($spAutoOpen);
             liveGrid.innerHTML = '';
             liveItems.forEach(function (item) {
                 var tile = document.createElement('div');
-                tile.className = 'sp-live-item' + (item.busy ? ' is-uploading' : '');
+                tile.className = 'sp-live-item' + (item.busy ? ' is-uploading' : '') + (!item.busy && item.error ? ' is-error' : '');
                 tile.setAttribute('data-lid', item.id);
 
                 var img = document.createElement('img');
@@ -400,6 +408,16 @@ $spAutoOpen = !empty($spAutoOpen);
                     up.className = 'sp-live-uploading';
                     up.innerHTML = '<i class="sp-live-spin"></i><em>' + Math.round((item.progress || 0) * 100) + '%</em>';
                     tile.appendChild(up);
+                } else if (item.error) {
+                    var retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'sp-live-retry';
+                    retry.innerHTML = '<strong>上传中断</strong><span>点击重试</span>';
+                    retry.onclick = function (e) {
+                        e.stopPropagation();
+                        if (!item.busy && typeof item._retry === 'function') item._retry();
+                    };
+                    tile.appendChild(retry);
                 }
                 liveGrid.appendChild(tile);
             });
@@ -514,15 +532,48 @@ $spAutoOpen = !empty($spAutoOpen);
         }
 
         // 分片上传：512KB/片，单片失败自动重试；purpose=motion 时用于安卓动态照片
+        function waitForOnline(maxWait) {
+            if (navigator.onLine !== false) return Promise.resolve();
+            return new Promise(function (resolve) {
+                var done = false;
+                function finish() {
+                    if (done) return;
+                    done = true;
+                    window.removeEventListener('online', finish);
+                    resolve();
+                }
+                window.addEventListener('online', finish);
+                window.setTimeout(finish, maxWait || 60000);
+            });
+        }
+
+        function retryDelay(attempt) {
+            var base = Math.min(8000, 600 * Math.pow(1.7, Math.max(0, attempt - 1)));
+            return Math.round(base + Math.random() * 350);
+        }
+
         function uploadFileChunked(file, onProgress, options) {
             options = options || {};
             var purpose = options.purpose || '';
             var label = options.label || (purpose === 'motion' ? '动态照片' : '短片');
             var chunkSize = 512 * 1024;
             var totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
-            var uploadId = makeUploadId();
+            var resume = options.resume || null;
+            var uploadId = (resume && resume.uploadId && resume.chunks === totalChunks) ? resume.uploadId : makeUploadId();
             var fileName = file.name || 'live-file';
             var chunkUrl = cfg.chunkUrl || String(cfg.uploadUrl || '').replace('sleek_publish=upload', 'sleek_publish=upload_chunk');
+            var startIndex = (resume && typeof resume.next === 'number')
+                ? Math.max(0, Math.min(totalChunks - 1, resume.next))
+                : 0;
+            if (resume) {
+                resume.uploadId = uploadId;
+                resume.chunks = totalChunks;
+                resume.next = startIndex;
+            }
+
+            function saveNext(i) {
+                if (resume) resume.next = i;
+            }
 
             function sendChunk(index, attempt) {
                 return new Promise(function (resolve, reject) {
@@ -539,7 +590,7 @@ $spAutoOpen = !empty($spAutoOpen);
                     fd.append('name', fileName);
                     fd.append('file', chunk, fileName);
                     xhr.open('POST', chunkUrl);
-                    xhr.timeout = 45000;
+                    xhr.timeout = 60000;
                     xhr.upload.onprogress = function (e) {
                         if (e.lengthComputable && onProgress) {
                             onProgress((index + e.loaded / Math.max(1, e.total)) / totalChunks);
@@ -551,8 +602,10 @@ $spAutoOpen = !empty($spAutoOpen);
                         if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
                             resolve(data);
                         } else {
-                            var err = new Error(data.message || (xhr.status === 413 ? (label + '超过服务器上传限制。') : (label + '上传失败（' + xhr.status + '）')));
-                            err.retry = xhr.status >= 500 || xhr.status === 429;
+                            var err = new Error(data.message || (xhr.status === 413
+                                ? (label + '超过服务器上传限制。')
+                                : (label + '上传失败（' + xhr.status + '）')));
+                            err.retry = xhr.status >= 500 || xhr.status === 429 || xhr.status === 0;
                             reject(err);
                         }
                     };
@@ -568,9 +621,13 @@ $spAutoOpen = !empty($spAutoOpen);
                     };
                     xhr.send(fd);
                 }).catch(function (err) {
-                    if (err && err.retry && attempt < 3) {
-                        return new Promise(function (resolve) { window.setTimeout(resolve, 500 * attempt); })
-                            .then(function () { return sendChunk(index, attempt + 1); });
+                    var maxAttempts = 8;
+                    if (err && err.retry && attempt < maxAttempts) {
+                        return waitForOnline(60000).then(function () {
+                            return new Promise(function (resolve) { window.setTimeout(resolve, retryDelay(attempt)); });
+                        }).then(function () {
+                            return sendChunk(index, attempt + 1);
+                        });
                     }
                     throw err;
                 });
@@ -578,6 +635,7 @@ $spAutoOpen = !empty($spAutoOpen);
 
             function next(index) {
                 return sendChunk(index, 1).then(function (data) {
+                    saveNext(index + 1);
                     if (index === totalChunks - 1) {
                         if (onProgress) onProgress(1);
                         return data;
@@ -586,10 +644,12 @@ $spAutoOpen = !empty($spAutoOpen);
                 });
             }
 
-            return next(0);
+            if (startIndex > 0 && onProgress) onProgress(startIndex / totalChunks);
+            return next(startIndex);
         }
 
-        function uploadFile(file, onProgress, timeoutMs) {
+        function uploadFile(file, onProgress, timeoutMs, attempt) {
+            attempt = attempt || 1;
             return new Promise(function (resolve, reject) {
                 var xhr = new XMLHttpRequest();
                 var fd = new FormData();
@@ -598,242 +658,530 @@ $spAutoOpen = !empty($spAutoOpen);
                 xhr.open('POST', cfg.uploadUrl);
                 if (timeoutMs) xhr.timeout = timeoutMs;
                 xhr.upload.onprogress = function (e) {
-                    if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+                    if (e.lengthComputable && onProgress) onProgress(e.loaded / Math.max(1, e.total));
                 };
                 xhr.onload = function () {
                     var data = {};
                     try { data = JSON.parse(xhr.responseText); } catch (e) {}
-                    if (xhr.status >= 200 && xhr.status < 300 && data.ok && data.url) {
+                    if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
                         resolve(data);
                     } else {
-                        reject(new Error(data.message || ('上传失败（' + xhr.status + '）')));
+                        var err = new Error(data.message || ('上传失败（' + xhr.status + '）'));
+                        err.retry = xhr.status >= 500 || xhr.status === 429 || xhr.status === 0;
+                        reject(err);
                     }
                 };
-                xhr.onerror = function () { reject(new Error('网络错误，上传失败')); };
-                xhr.ontimeout = function () { reject(new Error('上传超时，请检查网络后重试。')); };
+                xhr.onerror = function () {
+                    var err = new Error('网络错误，上传中断');
+                    err.retry = true;
+                    reject(err);
+                };
+                xhr.ontimeout = function () {
+                    var err = new Error('上传超时，请重试');
+                    err.retry = true;
+                    reject(err);
+                };
                 xhr.send(fd);
+            }).catch(function (err) {
+                if (err && err.retry && attempt < 4) {
+                    return waitForOnline(45000).then(function () {
+                        return new Promise(function (resolve) { window.setTimeout(resolve, retryDelay(attempt)); });
+                    }).then(function () {
+                        return uploadFile(file, onProgress, timeoutMs, attempt + 1);
+                    });
+                }
+                throw err;
             });
         }
 
-        // 单张图片走动态照片识别；识别到内嵌短片则成为实况图，否则降级为普通图片
-        function uploadMotionItem(file) {
-            return new Promise(function (resolve) {
-                if (!isLiveImageFile(file)) {
-                    showMsg('动态照片仅支持 JPG / PNG / WebP。');
-                    resolve(null);
-                    return;
-                }
-                if (file.size > 64 * 1024 * 1024) {
-                    showMsg('动态照片请控制在 64MB 以内。');
-                    resolve(null);
-                    return;
-                }
-                var preview = '';
-                try { preview = URL.createObjectURL(file); } catch (e) {}
-                var item = makeLiveItem(preview);
-                liveItems.push(item);
-                liveOpen = true;
-                renderLive();
+        function fileExtOf(name) {
+            var m = String(name || '').match(/\.([a-z0-9]+)$/i);
+            return m ? m[1].toLowerCase() : '';
+        }
 
+        function fileBaseName(name) {
+            return String(name || '').replace(/\.[^.]+$/, '').toLowerCase();
+        }
+
+        function renameFileExt(file, ext, mime) {
+            var name = file.name || 'file';
+            if (fileExtOf(name)) return file;
+            try {
+                return new File([file], name + '.' + ext, {
+                    type: file.type || mime || '',
+                    lastModified: file.lastModified || Date.now()
+                });
+            } catch (e) {
+                return file;
+            }
+        }
+
+        function detectFileKind(bytes) {
+            if (!bytes || !bytes.length) return null;
+            if (bytes.length >= 3 && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+                return { kind: 'image', ext: 'jpg', mime: 'image/jpeg' };
+            }
+            if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+                return { kind: 'image', ext: 'png', mime: 'image/png' };
+            }
+            if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+                && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+                return { kind: 'image', ext: 'webp', mime: 'image/webp' };
+            }
+            if (bytes.length >= 12) {
+                var ftyp = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+                if (ftyp === 'ftyp') {
+                    var brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+                    if (brand === 'heic' || brand === 'heix' || brand === 'hevc' || brand === 'mif1' || brand === 'msf1') {
+                        return { kind: 'heic', ext: 'heic', mime: 'image/heic' };
+                    }
+                    if (brand === 'qt  ') return { kind: 'video', ext: 'mov', mime: 'video/quicktime' };
+                    if (brand === 'isom' || brand === 'iso2' || brand === 'mp41' || brand === 'mp42'
+                        || brand === 'avc1' || brand === 'M4V ' || brand === 'msnv' || brand === '3gp4'
+                        || brand === '3gp5' || brand === 'dash') {
+                        return { kind: 'video', ext: brand === 'M4V ' ? 'm4v' : 'mp4', mime: 'video/mp4' };
+                    }
+                }
+            }
+            return null;
+        }
+
+        function convertImageToJpeg(file, quality) {
+            return new Promise(function (resolve) {
+                var url = '';
+                try { url = URL.createObjectURL(file); } catch (e) { resolve(null); return; }
+                var img = new Image();
+                var settled = false;
+                function finish(out) {
+                    if (settled) return;
+                    settled = true;
+                    try { URL.revokeObjectURL(url); } catch (e) {}
+                    resolve(out);
+                }
+                img.onload = function () {
+                    try {
+                        var w = img.naturalWidth || img.width;
+                        var h = img.naturalHeight || img.height;
+                        if (!w || !h) { finish(null); return; }
+                        var max = 2400;
+                        var scale = Math.min(1, max / Math.max(w, h));
+                        var canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(w * scale));
+                        canvas.height = Math.max(1, Math.round(h * scale));
+                        var ctx = canvas.getContext('2d');
+                        if (!ctx) { finish(null); return; }
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        canvas.toBlob(function (blob) {
+                            if (!blob || !blob.size) { finish(null); return; }
+                            var base = (file.name || 'photo').replace(/\.[^.]+$/, '') || 'photo';
+                            try {
+                                finish(new File([blob], base + '.jpg', { type: 'image/jpeg', lastModified: Date.now() }));
+                            } catch (e) { finish(null); }
+                        }, 'image/jpeg', quality || 0.86);
+                    } catch (e) { finish(null); }
+                };
+                img.onerror = function () { finish(null); };
+                window.setTimeout(function () { finish(null); }, 8000);
+                img.src = url;
+            });
+        }
+
+        // 手机相册/文件选择器偶尔返回无扩展名、无 MIME 或 HEIC 的照片，先统一整理成可上传格式
+        function normalizeLiveFile(file) {
+            return new Promise(function (resolve) {
+                if (!file) { resolve(null); return; }
+                var name = file.name || 'file';
+                var type = String(file.type || '').toLowerCase();
+                var ext = fileExtOf(name);
+                var isHeic = /^image\/hei[cf]$/.test(type) || ext === 'heic' || ext === 'heif';
+
+                function finish(f, detected) {
+                    if (!f) { resolve(null); return; }
+                    if (fileExtOf(f.name || '')) { resolve(f); return; }
+                    var e = detected && detected.ext ? detected.ext : '';
+                    if (!e) {
+                        if (/^image\/jpe?g$/.test(f.type || '')) e = 'jpg';
+                        else if (f.type === 'image/png') e = 'png';
+                        else if (f.type === 'image/webp') e = 'webp';
+                        else if (f.type === 'video/quicktime') e = 'mov';
+                        else if (f.type === 'video/webm') e = 'webm';
+                        else if (f.type === 'video/x-m4v') e = 'm4v';
+                        else if (/^video\//.test(f.type || '')) e = 'mp4';
+                        else e = 'jpg';
+                    }
+                    resolve(renameFileExt(f, e, detected && detected.mime));
+                }
+
+                if (isHeic) {
+                    convertImageToJpeg(file, 0.88).then(function (out) {
+                        resolve(out || file);
+                    });
+                    return;
+                }
+                if (isLiveImageFile(file) || isLiveVideoFile(file)) {
+                    finish(file, null);
+                    return;
+                }
+                if (file.size > 0 && (!ext || !type)) {
+                    try {
+                        var reader = new FileReader();
+                        reader.onload = function () {
+                            var bytes = new Uint8Array(reader.result || new ArrayBuffer(0));
+                            var detected = detectFileKind(bytes);
+                            if (detected && detected.kind === 'heic') {
+                                var nm = file.name || 'photo';
+                                var heicFile = file;
+                                if (!fileExtOf(nm)) {
+                                    try { heicFile = new File([file], nm + '.heic', { type: 'image/heic', lastModified: file.lastModified || Date.now() }); } catch (e) {}
+                                }
+                                convertImageToJpeg(heicFile, 0.88).then(function (out) { resolve(out || file); });
+                                return;
+                            }
+                            finish(file, detected);
+                        };
+                        reader.onerror = function () { resolve(file); };
+                        reader.readAsArrayBuffer(file.slice(0, 32));
+                    } catch (e) { resolve(file); }
+                    return;
+                }
+                resolve(file);
+            });
+        }
+
+        function createMotionItem(file) {
+            if (!file) return null;
+            if (!isLiveImageFile(file)) {
+                showMsg('实况图仅支持 JPG / PNG / WebP 照片。');
+                return null;
+            }
+            if (file.size > 64 * 1024 * 1024) {
+                showMsg('动态照片请控制在 64MB 以内。');
+                return null;
+            }
+            var preview = '';
+            try { preview = URL.createObjectURL(file); } catch (e) {}
+            var item = makeLiveItem(preview);
+            item._file = file;
+            item._resume = { next: 0 };
+            item.busy = true;
+            item.progress = 0;
+            item._queued = true;
+            item._retry = function () {
+                if (!item._active) runMotionItem(item);
+            };
+            liveItems.push(item);
+            liveOpen = true;
+            renderLive();
+            return item;
+        }
+
+        function runMotionItem(item) {
+            return new Promise(function (resolve) {
+                if (!item || item._active || item.video) { resolve(null); return; }
+                var file = item._file;
+                if (!file) { resolve(null); return; }
+                showMsg('');
+                item._active = true;
+                item._queued = false;
+                var finished = false;
+                function settle(value) {
+                    if (!finished) { finished = true; resolve(value); }
+                }
+
+                var totalChunks = Math.max(1, Math.ceil(file.size / (512 * 1024)));
+                item.busy = true;
+                item.error = '';
+                item._pct = -1;
+                item.progress = item._resume && item._resume.next ? Math.min(0.99, item._resume.next / totalChunks) : 0;
+                renderLive();
                 uploadFileChunked(file, function (p) {
                     setLiveProgress(item, p);
-                }, { purpose: 'motion', label: '动态照片' }).then(function (res) {
+                }, {
+                    purpose: 'motion',
+                    label: '动态照片',
+                    resume: item._resume
+                }).then(function (res) {
+                    item._active = false;
                     if (res && res.is_live && res.image && res.video) {
                         item.image = res.image;
                         item.video = res.video;
                         item.busy = false;
+                        item.error = '';
                         item.progress = 1;
+                        item._retry = null;
                         releaseLiveItem(item);
                         renderLive();
-                        resolve(true);
+                        settle(true);
                     } else if (res && res.image) {
+                        item.busy = false;
                         removeLiveItemSilent(item);
-                        images.push(res.image);
+                        if (images.indexOf(res.image) === -1) images.push(res.image);
                         renderImages();
-                        resolve(false);
+                        settle(false);
                     } else {
                         throw new Error('动态照片处理失败，请重试。');
                     }
                 }).catch(function (err) {
-                    removeLiveItemSilent(item);
-                    showMsg((err && err.message) || '动态照片上传失败，请重试。');
-                    resolve(null);
+                    item._active = false;
+                    item.busy = false;
+                    item.error = (err && err.message) || '动态照片上传中断';
+                    renderLive();
+                    showMsg(item.error + '，进度已保留，点击缩略图可继续上传。');
+                    settle(null);
                 });
             });
         }
 
-        // 配对上传：封面照片 + 动态短片
-        function uploadLivePair(imageFile, videoFile) {
-            return new Promise(function (resolve) {
-                if (!isLiveImageFile(imageFile)) {
-                    showMsg('封面照片仅支持 JPG / PNG / WebP。');
-                    resolve(false);
-                    return;
-                }
-                if (videoFile.size > 20 * 1024 * 1024) {
-                    showMsg('动态短片请控制在 20MB 以内。');
-                    resolve(false);
-                    return;
-                }
-                probeLiveVideo(videoFile).then(function (duration) {
-                    var preview = '';
-                    try { preview = URL.createObjectURL(imageFile); } catch (e) {}
-                    var item = makeLiveItem(preview);
-                    liveItems.push(item);
-                    liveOpen = true;
-                    renderLive();
-                    var imageUrl = '';
+        function uploadMotionItem(file) {
+            var item = createMotionItem(file);
+            if (!item) return Promise.resolve(null);
+            return runMotionItem(item);
+        }
 
-                    return prepareLivePhoto(imageFile).then(function (prepared) {
+        function createLivePairItem(imageFile, videoFile) {
+            if (!imageFile || !videoFile) return null;
+            if (!isLiveImageFile(imageFile)) {
+                showMsg('封面仅支持 JPG / PNG / WebP 照片。');
+                return null;
+            }
+            if (!isLiveVideoFile(videoFile)) {
+                showMsg('动态短片仅支持 MOV / MP4 / WebM。');
+                return null;
+            }
+            if (videoFile.size > 20 * 1024 * 1024) {
+                showMsg('动态短片请控制在 20MB 以内。');
+                return null;
+            }
+            if (imageFile.size > 64 * 1024 * 1024) {
+                showMsg('封面照片请控制在 64MB 以内。');
+                return null;
+            }
+            var preview = '';
+            try { preview = URL.createObjectURL(imageFile); } catch (e) {}
+            var item = makeLiveItem(preview);
+            item._pairImage = imageFile;
+            item._pairVideo = videoFile;
+            item._resumeVideo = { next: 0 };
+            item.busy = true;
+            item.progress = 0;
+            item._queued = true;
+            item._retry = function () {
+                if (!item._active) runLivePairItem(item);
+            };
+            liveItems.push(item);
+            liveOpen = true;
+            renderLive();
+            return item;
+        }
+
+        function runLivePairItem(item) {
+            return new Promise(function (resolve) {
+                if (!item || item._active || item.video) { resolve(null); return; }
+                var imageFile = item._pairImage, videoFile = item._pairVideo;
+                if (!imageFile || !videoFile) { resolve(null); return; }
+                showMsg('');
+                item._active = true;
+                item._queued = false;
+                item.busy = true;
+                item.error = '';
+                item._pct = -1;
+                item.progress = item.image ? 0.35 : 0;
+                renderLive();
+                var finished = false;
+                function settle(value) {
+                    if (!finished) { finished = true; resolve(value); }
+                }
+
+                probeLiveVideo(videoFile).then(function (duration) {
+                    var cover = item.image ? Promise.resolve({ url: item.image }) : prepareLivePhoto(imageFile).then(function (prepared) {
                         return uploadFile(prepared, function (p) {
                             setLiveProgress(item, p * 0.35);
                         }, 90000).then(function (res) {
-                            imageUrl = res.url || '';
-                            if (!imageUrl) throw new Error('封面上传失败，请重试。');
-                            return uploadFileChunked(videoFile, function (p) {
-                                setLiveProgress(item, 0.35 + p * 0.65);
-                            }, { label: '短片' });
+                            var url = (res && res.url) || '';
+                            if (!url) throw new Error('封面上传失败，请重试。');
+                            item.image = url;
+                            return res;
+                        });
+                    });
+                    return cover.then(function () {
+                        return uploadFileChunked(videoFile, function (p) {
+                            setLiveProgress(item, 0.35 + p * 0.65);
+                        }, {
+                            label: '短片',
+                            resume: item._resumeVideo
                         });
                     }).then(function (res) {
-                        item.image = imageUrl;
-                        item.video = res.url || '';
-                        item.duration = duration || 0;
+                        item.video = (res && res.url) || '';
                         if (!item.video) throw new Error('短片上传失败，请重试。');
-                        item.busy = false;
-                        item.progress = 1;
-                        releaseLiveItem(item);
-                        renderLive();
-                        resolve(true);
-                    }).catch(function (err) {
-                        removeLiveItemSilent(item);
-                        if (imageUrl) {
-                            images.push(imageUrl);
-                            renderImages();
-                            showMsg(((err && err.message) || '短片上传失败') + ' 封面照片已作为普通图片加入。');
-                        } else {
-                            showMsg((err && err.message) || '实况图上传失败，请重试。');
-                        }
-                        resolve(false);
+                        item.duration = duration || 0;
                     });
+                }).then(function () {
+                    item._active = false;
+                    item.busy = false;
+                    item.error = '';
+                    item.progress = 1;
+                    item._retry = null;
+                    releaseLiveItem(item);
+                    renderLive();
+                    settle(true);
                 }).catch(function (err) {
-                    showMsg((err && err.message) || '短片不可用，请重新选择。');
-                    resolve(false);
+                    item._active = false;
+                    item.busy = false;
+                    item.error = (err && err.message) || '实况图上传中断';
+                    renderLive();
+                    showMsg(item.error + (item.image
+                        ? '，封面已保留，点击缩略图可继续上传短片。'
+                        : '，进度已保留，点击缩略图可继续上传。'));
+                    settle(null);
                 });
             });
         }
 
+        function uploadLivePair(imageFile, videoFile) {
+            var item = createLivePairItem(imageFile, videoFile);
+            if (!item) return Promise.resolve(null);
+            return runLivePairItem(item);
+        }
+
         function handleLiveFiles(fileList) {
-            var files = Array.prototype.slice.call(fileList || []);
-            if (!files.length) return;
+            var rawFiles = Array.prototype.slice.call(fileList || []);
+            if (!rawFiles.length) return;
             showMsg('');
             if (liveItems.length >= MAX_LIVE) {
                 showMsg('实况图最多 9 张。');
                 return;
             }
 
-            var imageFiles = [], videoFiles = [], invalid = 0;
-            files.forEach(function (f) {
-                if (isLiveImageFile(f)) imageFiles.push(f);
-                else if (isLiveVideoFile(f)) videoFiles.push(f);
-                else invalid++;
-            });
-            if (invalid > 0) {
-                showMsg('实况图仅支持 JPG / PNG / WebP 照片，以及 MP4 / MOV / WebM 短片。');
-                return;
-            }
+            Promise.all(rawFiles.map(normalizeLiveFile)).then(function (files) {
+                files = files.filter(Boolean);
+                if (!files.length) return;
 
-            var slots = MAX_LIVE - liveItems.length;
-            if (slots <= 0) {
-                showMsg('实况图最多 9 张。');
-                return;
-            }
+                var imageFiles = [], videoFiles = [], invalid = 0, heicUnsupported = 0;
+                files.forEach(function (f) {
+                    if (isLiveImageFile(f)) imageFiles.push(f);
+                    else if (isLiveVideoFile(f)) videoFiles.push(f);
+                    else {
+                        invalid++;
+                        if (/^image\/hei[cf]$/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '')) heicUnsupported++;
+                    }
+                });
+                if (invalid > 0) {
+                    showMsg('实况图仅支持 JPG / PNG / WebP 照片，以及 MP4 / MOV / WebM 短片。' + (heicUnsupported ? ' 当前浏览器无法读取 HEIC 照片，请先转为 JPG。' : ''));
+                    return;
+                }
 
-            // 只选了照片：逐张让服务端识别是否带内嵌短片（安卓动态照片直传）
-            if (!videoFiles.length) {
-                var batch = imageFiles.slice(0, slots);
-                var normalCount = 0, liveAdded = 0, failed = 0, firstErr = '';
-                var chain = Promise.resolve();
-                batch.forEach(function (f) {
-                    chain = chain.then(function () {
-                        return uploadMotionItem(f).then(function (r) {
-                            if (r === true) liveAdded++;
-                            else if (r === false) normalCount++;
-                            else failed++;
+                var slots = MAX_LIVE - liveItems.length;
+                if (slots <= 0) {
+                    showMsg('实况图最多 9 张。');
+                    return;
+                }
+
+                // 只选了照片：一次性把所选缩略图全部加入列表，再按顺序逐张上传，修复手机端多选时只看到第一张的问题
+                if (!videoFiles.length) {
+                    var batch = imageFiles.slice(0, slots);
+                    var skipped = imageFiles.length - batch.length;
+                    var normalCount = 0, liveAdded = 0, failed = 0;
+                    var chain = Promise.resolve();
+                    var items = [];
+                    batch.forEach(function (f) {
+                        var item = createMotionItem(f);
+                        if (item) items.push(item);
+                    });
+                    items.forEach(function (item) {
+                        chain = chain.then(function () {
+                            return runMotionItem(item).then(function (r) {
+                                if (r === true) liveAdded++;
+                                else if (r === false) normalCount++;
+                                else failed++;
+                            });
+                        });
+                    });
+                    chain.then(function () {
+                        var parts = [];
+                        if (skipped > 0) parts.push('实况图最多 ' + MAX_LIVE + ' 张，已保留前 ' + batch.length + ' 张。');
+                        if (normalCount > 0) parts.push(normalCount + ' 张图片没有内嵌动态短片，已作为普通图片加入' + (liveAdded ? '；' + liveAdded + ' 张识别为实况图。' : '。'));
+                        if (failed > 0) parts.push(failed + ' 张实况图上传中断，点击缩略图可继续上传。');
+                        showMsg(parts.join(' '));
+                    });
+                    return;
+                }
+
+                // 同时选了照片和短片：先按文件名配对；同名多张也不覆盖，剩余照片与短片再按选择顺序配对
+                var pairs = [], pairedImg = {}, pairedVid = {};
+                imageFiles.forEach(function (img, ii) {
+                    var base = fileBaseName(img.name);
+                    for (var vi = 0; vi < videoFiles.length; vi++) {
+                        if (pairedVid[vi]) continue;
+                        if (fileBaseName(videoFiles[vi].name) === base) {
+                            pairedImg[ii] = true;
+                            pairedVid[vi] = true;
+                            pairs.push({ image: img, video: videoFiles[vi] });
+                            break;
+                        }
+                    }
+                });
+                var remImgs = [], remVids = [];
+                imageFiles.forEach(function (img, ii) { if (!pairedImg[ii]) remImgs.push(img); });
+                videoFiles.forEach(function (v, vi) { if (!pairedVid[vi]) remVids.push(v); });
+                var orderPairs = Math.min(remImgs.length, remVids.length);
+                for (var oi = 0; oi < orderPairs; oi++) {
+                    pairs.push({ image: remImgs[oi], video: remVids[oi] });
+                }
+                var leftovers = remImgs.slice(orderPairs);
+                var orphans = remVids.length - orderPairs;
+
+                var pairSlice = pairs.slice(0, slots);
+                var leftoverSlots = Math.max(0, slots - pairSlice.length);
+                var leftoverSlice = leftovers.slice(0, leftoverSlots);
+                var keptFiles = pairSlice.length * 2 + leftoverSlice.length;
+                var skippedFiles = Math.max(0, imageFiles.length + videoFiles.length - keptFiles);
+
+                var warnings = [];
+                if (skippedFiles > 0) warnings.push('实况图最多 ' + MAX_LIVE + ' 张，已保留前 ' + slots + ' 张。');
+                if (orphans > 0) warnings.push('有 ' + orphans + ' 段短片没有配对照片，请同时选择同名或同数量的照片与短片。');
+                if (!pairSlice.length && !leftoverSlice.length) {
+                    showMsg(warnings.join(' ') || '实况图需要照片和短片配对。');
+                    return;
+                }
+
+                var pairItems = [], motionItems = [];
+                pairSlice.forEach(function (pair) {
+                    var item = createLivePairItem(pair.image, pair.video);
+                    if (item) pairItems.push(item);
+                });
+                leftoverSlice.forEach(function (f) {
+                    var item = createMotionItem(f);
+                    if (item) motionItems.push(item);
+                });
+
+                var chain2 = Promise.resolve();
+                var pairUsed = 0, normalLeft = 0, pairFailed = 0, motionFailed = 0;
+                pairItems.forEach(function (item) {
+                    chain2 = chain2.then(function () {
+                        return runLivePairItem(item).then(function (r) {
+                            if (r) pairUsed++;
+                            else if (item.error) pairFailed++;
                         });
                     });
                 });
-                chain.then(function () {
-                    if (normalCount > 0) {
-                        showMsg(normalCount + ' 张图片没有内嵌动态短片，已作为普通图片加入' + (liveAdded ? '；' + liveAdded + ' 张识别为实况图。' : '。'));
-                    }
-                });
-                return;
-            }
-
-            // 同时选了照片和短片：优先按文件名配对，没有同名配对时按选择顺序配对
-            var byName = {}, order = [];
-            files.forEach(function (f) {
-                var base = (f.name || '').replace(/\.[^.]+$/, '').toLowerCase();
-                if (!base) base = '__default';
-                if (!byName[base]) {
-                    byName[base] = { image: null, video: null };
-                    order.push(byName[base]);
-                }
-                if (isLiveImageFile(f)) {
-                    if (!byName[base].image) byName[base].image = f;
-                } else if (isLiveVideoFile(f)) {
-                    if (!byName[base].video) byName[base].video = f;
-                }
-            });
-            var anyPair = order.some(function (g) { return !!(g.image && g.video); });
-            if (!anyPair) {
-                order = [];
-                var maxLen = Math.max(imageFiles.length, videoFiles.length);
-                for (var i = 0; i < maxLen; i++) {
-                    order.push({ image: imageFiles[i] || null, video: videoFiles[i] || null });
-                }
-            }
-
-            var pairs = [], leftovers = [], orphans = 0;
-            order.forEach(function (g) {
-                if (g.image && g.video) pairs.push({ image: g.image, video: g.video });
-                else if (g.image) leftovers.push(g.image);
-                else if (g.video) orphans++;
-            });
-
-            var warnings = [];
-            if (orphans > 0) warnings.push('有 ' + orphans + ' 段短片没有配对照片，请同时选择同名或同数量的照片与短片。');
-            if (!pairs.length && !leftovers.length) {
-                showMsg(warnings.join(' ') || '实况图需要照片和短片配对。');
-                return;
-            }
-
-            var chain2 = Promise.resolve();
-            var pairUsed = 0;
-            pairs.slice(0, slots).forEach(function (pair) {
-                chain2 = chain2.then(function () {
-                    return uploadLivePair(pair.image, pair.video).then(function (r) {
-                        if (r) pairUsed++;
+                motionItems.forEach(function (item) {
+                    chain2 = chain2.then(function () {
+                        return runMotionItem(item).then(function (r) {
+                            if (r === false) normalLeft++;
+                            else if (r === null) motionFailed++;
+                        });
                     });
                 });
-            });
-
-            var leftoverSlots = Math.max(0, slots - pairs.length);
-            var leftoversToSend = leftovers.slice(0, leftoverSlots);
-            var normalLeft = 0;
-            leftoversToSend.forEach(function (f) {
-                chain2 = chain2.then(function () {
-                    if (liveItems.length >= MAX_LIVE) return;
-                    return uploadMotionItem(f).then(function (r) { if (r === false) normalLeft++; });
+                chain2.then(function () {
+                    var parts = warnings.slice();
+                    if (normalLeft > 0) parts.push(normalLeft + ' 张照片没有内嵌短片，已作为普通图片加入。');
+                    if (pairFailed + motionFailed > 0) parts.push((pairFailed + motionFailed) + ' 张实况图上传中断，点击缩略图可继续上传。');
+                    showMsg(parts.join(' '));
                 });
-            });
-
-            chain2.then(function () {
-                if (warnings.length) {
-                    showMsg(warnings.join(' ') + (normalLeft ? ' ' + normalLeft + ' 张照片没有内嵌短片，已作为普通图片加入。' : ''));
-                } else if (normalLeft > 0) {
-                    showMsg(normalLeft + ' 张照片没有内嵌短片，已作为普通图片加入。');
-                }
+            }).catch(function (err) {
+                showMsg((err && err.message) || '读取所选文件失败，请重试。');
             });
         }
 
@@ -957,6 +1305,13 @@ $spAutoOpen = !empty($spAutoOpen);
             if (uploading > 0 || liveBusyCount() > 0) { showMsg('素材还在上传，请稍候。'); return; }
             if (!parseLinks()) return;
 
+            var brokenLives = liveItems.filter(function (it) {
+                return !it.busy && !(it.image && it.video);
+            });
+            if (brokenLives.length) {
+                showMsg('有实况图上传中断，请点击缩略图重试或移除后再发布。');
+                return;
+            }
             var readyLives = liveItems.filter(function (it) {
                 return !it.busy && it.image && it.video;
             });
@@ -1314,6 +1669,7 @@ $spAutoOpen = !empty($spAutoOpen);
 }
 .sp-live-item img{display:block;width:100%;height:100%;object-fit:cover}
 .sp-live-item.is-uploading img{filter:saturate(.86)}
+.sp-live-item.is-error img{filter:saturate(.8) brightness(.68)}
 .sp-live-badge{
     position:absolute;
     left:5px;
@@ -1339,7 +1695,7 @@ $spAutoOpen = !empty($spAutoOpen);
     position:absolute;
     right:5px;
     top:5px;
-    z-index:3;
+    z-index:5;
     width:22px;
     height:22px;
     padding:0;
@@ -1373,6 +1729,26 @@ $spAutoOpen = !empty($spAutoOpen);
     -webkit-backdrop-filter:blur(1.5px);
 }
 .sp-live-uploading em{font-style:normal}
+.sp-live-retry{
+    position:absolute;
+    inset:0;
+    z-index:3;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:rgba(20,18,14,.28);
+    color:#fff;
+    font:inherit;
+    text-align:center;
+    cursor:pointer;
+}
+.sp-live-retry strong{font-size:10px;font-weight:650;line-height:1.3}
+.sp-live-retry span{font-size:9px;line-height:1.3;opacity:.86;text-decoration:underline;text-underline-offset:2px}
 .sp-live-spin{
     width:19px;
     height:19px;

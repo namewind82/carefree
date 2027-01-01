@@ -16,6 +16,8 @@
   html[data-nav-layout="sidebar"] body .page-shell.xs-fill { min-height: 100vh; display: flex; flex-direction: column; }
   html[data-nav-layout="sidebar"] body .page-shell.xs-fill > .site-main { flex: none; }
   html[data-nav-layout="sidebar"] body .page-shell.xs-fill > .site-footer { margin-top: auto !important; }
+  /* 短页面：页脚贴近纸面底部，去掉底部多余留白 */
+  html[data-nav-layout="sidebar"] body .page-shell.xs-fill { padding-bottom: 0 !important; }
   html[data-nav-layout="sidebar"] body .sleek-music-reopen { display: none !important; }
   html[data-nav-layout="sidebar"] body .sleek-music-dock[data-sm-dock] { display: none !important; }
 
@@ -600,3 +602,58 @@
     overflow: visible !important;
   }
 }
+
+/* ==========================================================================
+   侧栏字体排版：向正文阅读字体靠拢，收拢字族、字重与字号层级
+   ========================================================================== */
+#xs-rail,
+#xs-playlist-pop,
+#xs-moon-pop {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+#xs-rail { letter-spacing: 0.01em; }
+
+/* 主导航：比正文略小一号、字重更轻，当前项只用一级加粗拉开层次 */
+#xs-rail .xs-link,
+#xs-rail.xs-compact .xs-link {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.035em;
+}
+#xs-rail.xs-compact .xs-link { font-size: 13.5px; }
+#xs-rail .xs-link.is-current,
+#xs-rail.xs-compact .xs-link.is-current { font-weight: 600; }
+#xs-rail .xs-badge { font-size: 10.5px; font-weight: 600; letter-spacing: 0; }
+
+/* 音乐区：歌名/歌词与正文保持同一套中文字体节奏，小字不再压到 10px 以下 */
+#xs-rail .xs-music-kicker { font-size: 11px; letter-spacing: 0.1em; }
+#xs-rail .xs-song-title,
+#xs-rail.xs-compact .xs-song-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.015em;
+}
+#xs-rail.xs-compact .xs-song-title { font-size: 12px; }
+#xs-rail .xs-song-artist { font-size: 11.5px; line-height: 1.35; letter-spacing: 0.01em; }
+#xs-rail .xs-song-time { font-size: 10.5px; line-height: 1.1; }
+#xs-rail .xs-queue { font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; }
+#xs-rail .xs-queue-count { font-size: 10.5px; }
+#xs-rail .xs-lyric-line { font-size: 11.8px; line-height: 1.62; letter-spacing: 0.015em; }
+#xs-rail .xs-lyric-line.is-current { font-size: 13px; font-weight: 600; line-height: 1.58; letter-spacing: 0.01em; }
+#xs-rail .xs-lyrics-empty-title { font-size: 12px; line-height: 1.7; letter-spacing: 0.03em; }
+#xs-rail .xs-lyrics-next { font-size: 11.5px; letter-spacing: 0.04em; }
+#xs-rail .xs-toast { font-size: 11.5px; letter-spacing: 0.02em; }
+
+/* 歌单 / 月相浮窗：列表文字与正文同级可读性，标题保留宋体 */
+#xs-playlist-pop .xs-pop-name { font-size: 13px; font-weight: 500; line-height: 1.45; letter-spacing: 0.01em; }
+#xs-playlist-pop .xs-pop-item.is-active .xs-pop-name { font-weight: 600; }
+#xs-playlist-pop .xs-pop-singer { font-size: 11px; line-height: 1.35; }
+#xs-playlist-pop .xs-pop-count,
+#xs-playlist-pop .xs-pop-foot { font-size: 10.5px; letter-spacing: 0.04em; }
+#xs-moon-pop .xs-moon-detail-date { font-size: 11.5px; line-height: 1.45; }
+#xs-moon-pop .xs-moon-detail-sub { font-size: 11px; line-height: 1.45; }
+#xs-moon-pop .xs-moon-foot { font-size: 10px; }
